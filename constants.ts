@@ -58,7 +58,7 @@ export const PROJECTS: Project[] = [
     date: 'March 2026',
     role: 'Product Manager',
     tools: ['Claude Code', 'Figma'],
-    path: '/works/djx-project',
+    path: '/works/keepthisvibe',
     isSelected: true
   },
   {

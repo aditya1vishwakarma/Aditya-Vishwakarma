@@ -39,7 +39,7 @@ export const prefetchPieces = () => {
 /** Every project and post, by its address, and the section whose list it's in. */
 const PIECES: Record<string, { section: SectionId; Page: ComponentType }> = {
   '/works/placemarks': { section: 'work', Page: page(() => import('../../pages/works/Placemarks')) },
-  '/works/djx-project': { section: 'work', Page: page(() => import('../../pages/works/DJXProject')) },
+  '/works/keepthisvibe': { section: 'work', Page: page(() => import('../../pages/works/KeepThisVibe')) },
   '/works/locally-hosted-apps': { section: 'work', Page: page(() => import('../../pages/works/LocallyHostedApps')) },
   '/works/SpacialMusic': { section: 'work', Page: page(() => import('../../pages/works/SpacialMusic')) },
   '/works/AMDesktopRed': { section: 'work', Page: page(() => import('../../pages/works/AMDesktopRed')) },

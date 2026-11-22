@@ -18,8 +18,9 @@
 /* On the margin, and clear of a phone's notch when it's turned to that side. */
 .hero-name {
   left: calc(var(--hero-m) + env(safe-area-inset-left, 0px));
-  font-family: 'Newsreader', serif;
-  font-weight: 400;
+  /* Switzer, set as a piece's title is: medium, tracked in a touch (in HomeHero.tsx), led close. */
+  font-family: var(--font-switzer);
+  font-weight: 500;
   /*
    * A tenth of the screen's width, and never more than a quarter of its height, so a screen held sideways keeps its sky.
    * --fit sets it smaller where it wouldn't fit beside the title (HomeHero.tsx).
@@ -31,7 +32,7 @@
 
 .hero-title {
   right: calc(var(--hero-m) + env(safe-area-inset-right, 0px));
-  font-family: var(--font-sans);
+  font-family: var(--font-switzer);
   font-weight: 500;
   /* By the screen's shorter side, so it keeps its size against the name whichever way the screen is held. */
   font-size: calc(clamp(15px, 2.8vmin, 24px) * var(--fit, 1));

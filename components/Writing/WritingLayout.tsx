@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { HEAD_TOP, PANE_PAD, usePaneActions, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
 import { pieceAt, usePiecePath, type PieceLink } from './pieces';
 import { useFitTitle } from './useFitTitle';
+import { PLAN_ROOM } from './FloorPlan';
 
 interface WritingLayoutProps {
   children: React.ReactNode;
@@ -32,6 +33,13 @@ const HEAD_LINK =
   'transition-colors duration-300 hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss';
 /** The size of a way to the piece before or after. */
 const NEIGHBOUR = 'text-[clamp(20px,1.5vw,25px)]';
+/**
+ * Pointed at or focused, a way to the piece before or after turns over: lifted onto charcoal, its words in the
+ * glass's colour, the opposite of the page in either look, so it's plain which is chosen. On the same conditions as
+ * its lift.
+ */
+const TURNED = 'roomy:group-hover:text-background group-focus-visible:text-background';
+const TURNED_SOFT = 'roomy:group-hover:text-background/75 group-focus-visible:text-background/75';
 
 const motion = motionComponent as any;
 
@@ -110,14 +118,14 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
   const arrow = (
     <span
       aria-hidden="true"
-      className={`relative flex h-[1.2em] items-center text-charcoal/75 transition-transform duration-300 ${NEIGHBOUR} ${
+      className={`relative flex h-[1.2em] items-center text-charcoal/75 transition-[transform,color] duration-300 ${TURNED} ${NEIGHBOUR} ${
         next ? 'roomy:group-hover:translate-x-1' : 'roomy:group-hover:-translate-x-1'
       }`}
     >
       {next ? <ArrowRight size={18} strokeWidth={1.75} /> : <ArrowLeft size={18} strokeWidth={1.75} />}
     </span>
   );
-  const name = <span className={`relative font-medium leading-[1.2] tracking-[-0.01em] text-charcoal ${NEIGHBOUR}`}>{to.title}</span>;
+  const name = <span className={`relative font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>{to.title}</span>;
   return (
     <a
       href={`#${to.path}`}
@@ -129,7 +137,7 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-3 bg-background/80 opacity-0 transition-opacity duration-300 roomy:group-hover:opacity-100 group-focus-visible:opacity-100"
+        className="pointer-events-none absolute -inset-3 bg-charcoal opacity-0 transition-opacity duration-300 roomy:group-hover:opacity-100 group-focus-visible:opacity-100"
       />
       {next ? (
         <>
@@ -142,7 +150,7 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
           {name}
         </>
       )}
-      <span className={`relative mt-1 text-[15px] italic text-charcoal/75 ${next ? 'col-start-1' : 'col-start-2'}`}>({to.label})</span>
+      <span className={`relative mt-1 text-[15px] italic text-charcoal/75 transition-colors duration-300 ${TURNED_SOFT} ${next ? 'col-start-1' : 'col-start-2'}`}>({to.label})</span>
     </a>
   );
 };
@@ -157,7 +165,8 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
  * pane's head steps aside for it (`ownHead`).
  *
  * Narrower, the same stacked: the pane's head as for any card, then the title, its details, what's read, and the
- * pieces either side. The reading progress is the pane's either way.
+ * pieces either side. The reading progress is the pane's either way: on a desktop or a tablet its floor plan, at the
+ * glass's right, which the piece keeps clear of (`--plan-room`, index.css); on a phone, the ring in the corner.
  */
 const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
   const { children } = props;
@@ -218,17 +227,20 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
   // Split in two, the piece takes back the pane's padding, to fill the glass edge to edge (`--pad-*`), and its
   // columns keep a closer room of their own (`--col-*`: its sides here, the rest by the glass's height in
   // index.css). The column is pinned above the padding's top too: a pinned box otherwise keeps clear of its scroll's
-  // padding.
+  // padding. The plan's room is the piece's own, so one on its way out keeps the width it had.
   const pad = {
     '--pad-top': HEAD_TOP,
     '--pad-x': PANE_PAD.sides,
     '--pad-bottom': PANE_PAD.bottom,
     '--col-x': 'clamp(20px, 2vw, 28px)',
+    '--plan-room': `${PLAN_ROOM}px`,
   } as React.CSSProperties;
 
   return (
     <div
       style={pad}
+      // On its way out, so the plan reads the piece coming in beside it.
+      data-going={present ? undefined : ''}
       className="writing-piece font-switzer pb-24 pt-5 selection:bg-moss/20 selection:text-moss-light md:pt-8 split:-mx-[var(--pad-x)] split:-mb-[var(--pad-bottom)] split:-mt-[var(--pad-top)] split:grid split:min-h-[var(--pane-h)] split:grid-cols-[clamp(340px,30vw,460px)_minmax(0,1fr)] split:p-0"
     >
       <aside
@@ -311,10 +323,11 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
         <div aria-hidden="true" className="h-16 shrink-0" />
 
         {(prev || next) && (
-          // At the foot of the column, however short the piece; clear of the reading-progress ring in the corner.
+          // At the foot of the column, however short the piece, with room under it; split in two, as wide as the bleed
+          // pictures, clear of the plan at the right.
           <nav
             aria-label={isWork ? 'More work' : 'More writing'}
-            className={`mx-auto mt-auto grid w-full max-w-[var(--measure)] grid-cols-1 gap-x-10 gap-y-8 pt-8 md:grid-cols-2 split:mx-[var(--gutter)] split:w-auto split:max-w-none split:pb-[88px] ${RULE}`}
+            className={`mx-auto mt-auto grid w-full max-w-[var(--measure)] grid-cols-1 gap-x-10 gap-y-8 pt-8 md:grid-cols-2 split:ml-[var(--gutter)] split:mr-[var(--room-right)] split:w-auto split:max-w-none split:pb-[88px] ${RULE}`}
           >
             {prev && <Neighbour to={prev} dir="prev" />}
             {next && <Neighbour to={next} dir="next" />}

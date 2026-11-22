@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion as motionComponent, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { usePaneSettled } from '../Home/SectionPane';
+import { LEAD_CLASS, LEAD_STYLE } from './lead';
 
 const motion = motionComponent as any;
 
@@ -31,6 +32,12 @@ interface MediaGalleryProps {
    * between paragraphs as ever. A section heading starts below it.
    */
   beside?: 'left' | 'right';
+  /**
+   * The first thing in the piece, before its words: what was built, up front, in the box a working prototype's
+   * given (`lead.ts`). It fills as much of that box as its shapes allow, its rows and caption all within its height;
+   * where a run won't split evenly, the shorter row comes first, so the first picture is the largest.
+   */
+  lead?: boolean;
   /** Kept so older pages read the same: the grid lays itself out. */
   orientation?: 'portrait' | 'landscape' | 'square';
   align?: 'center' | 'start';
@@ -57,7 +64,7 @@ const shapeOf = (ratio: number): Shape => (ratio < 0.85 ? 'tall' : ratio > 1.25 
 const ACROSS: Record<Shape, number> = { tall: 3, even: 3, wide: 2 };
 /** Until an item's shape is known, it's taken as a photo's. */
 const GUESS = 4 / 3;
-/** No frame taller than this: a lone tall one, or a pair, keeps to it and narrows, centred, rather than running on. */
+/** No frame taller than this (unless it leads the piece): a lone tall one, or a pair, keeps to it and narrows, centred, rather than running on. */
 const TALLEST = 'min(78vh, 720px)';
 
 /** n of a shape into rows of at most `most`, as even as they'll go: 4 is 2 and 2, 5 is 3 and 2, a lone one a row of its own. */
@@ -76,16 +83,18 @@ type Row = { items: number[]; ratio: number };
 
 /**
  * Symmetric sets: the items, in their order, in runs of one shape, and each run in rows of equal frames — tall ones
- * three across, wide ones two. A row's frames share its items' average shape, each item whole on its mat.
+ * three across, wide ones two. A row's frames share its items' average shape, each item whole on its mat. With
+ * `shortFirst`, a run that won't split evenly puts its shorter row first (3 wide is 1 and 2).
  */
-const rowsOf = (ratios: number[]): Row[] => {
+const rowsOf = (ratios: number[], shortFirst = false): Row[] => {
   const rows: Row[] = [];
   for (let i = 0; i < ratios.length; ) {
     const shape = shapeOf(ratios[i]);
     let j = i;
     while (j < ratios.length && shapeOf(ratios[j]) === shape) j++;
     let at = i;
-    for (const k of evenly(j - i, ACROSS[shape])) {
+    const sizes = evenly(j - i, ACROSS[shape]);
+    for (const k of shortFirst ? sizes.reverse() : sizes) {
       const items = Array.from({ length: k }, (_, m) => at + m);
       rows.push({ items, ratio: items.reduce((sum, m) => sum + ratios[m], 0) / k });
       at += k;
@@ -93,6 +102,20 @@ const rowsOf = (ratios: number[]): Row[] => {
     i = j;
   }
   return rows;
+};
+
+/** The gallery's own caption under it, one line: its space above and its line (`figcaption`, below). */
+const CAPTION_H = '(0.75rem + 15px * 1.375)';
+
+/**
+ * Leading a piece, how wide the gallery may be so all its rows, and its caption, fit the box's height: a row's as
+ * tall as its frames are wide over their shape, so the width that fills the height follows from the shapes.
+ */
+const fitWidth = (rows: Row[], captioned: boolean) => {
+  const perWidth = rows.reduce((sum, r) => sum + 1 / (r.items.length * r.ratio), 0);
+  const perGap = rows.reduce((sum, r) => sum + (r.items.length - 1) / (r.items.length * r.ratio), 0);
+  const below = captioned ? CAPTION_H : '0px';
+  return `calc((var(--lead-h) - ${below} - ${rows.length - 1} * var(--gallery-gap) + ${perGap} * var(--gallery-gap)) / ${perWidth})`;
 };
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -116,7 +139,7 @@ const canPoint = () => typeof window !== 'undefined' && window.matchMedia('(hove
  * - Its items' shapes are read as the pane settles; it comes in once they're known, tile by tile, the first time it
  *   scrolls into view, so nothing moves once it's there.
  */
-export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, bleed, beside, className = '' }) => {
+export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, bleed, beside, lead, className = '' }) => {
   const id = useId();
   const still = useReducedMotion();
   const grid = useRef<HTMLDivElement>(null);
@@ -175,8 +198,11 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled]);
   const known = ratios.every(Boolean);
-  const rows = rowsOf(ratios.map((r) => r ?? GUESS));
+  const rows = rowsOf(ratios.map((r) => r ?? GUESS), lead);
   const inView = revealed && known;
+  // Leading the piece, its frames may be as tall as its box (otherwise, as TALLEST), and all of it fits the box.
+  const tallest = lead ? 'var(--lead-h)' : TALLEST;
+  const fit = lead ? { maxWidth: fitWidth(rows, !!caption) } : undefined;
 
   // In they come, the first time the gallery's in view.
   useEffect(() => {
@@ -400,23 +426,26 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
   return (
     <>
       <figure
+        style={lead ? LEAD_STYLE : undefined}
         className={`${
-          beside
+          lead
+            ? LEAD_CLASS
+            : beside
             ? `my-8 md:mb-5 md:mt-1 md:w-[42%] ${beside === 'left' ? 'md:float-left md:mr-8' : 'md:float-right md:ml-8'}`
             : `my-10 ${bleed === 'full' ? 'bleed-full' : ''}`
-        } ${className}`}
+        } [--gallery-gap:8px] md:[--gallery-gap:12px] ${className}`}
       >
-        <div ref={grid} className="relative flex flex-col gap-[var(--gallery-gap)] [--gallery-gap:8px] md:[--gallery-gap:12px]">
+        <div ref={grid} style={fit} className="relative mx-auto flex flex-col gap-[var(--gallery-gap)]">
           {rows.map((row, r) => {
             const k = row.items.length;
             return (
-              // A row of equal frames, no taller than TALLEST: narrower then, and centred.
+              // A row of equal frames, no taller than `tallest`: narrower then, and centred.
               <div
                 key={r}
                 className="mx-auto grid w-full gap-[var(--gallery-gap)]"
                 style={{
                   gridTemplateColumns: `repeat(${k}, minmax(0, 1fr))`,
-                  maxWidth: `calc(${k} * ${TALLEST} * ${row.ratio} + ${k - 1} * var(--gallery-gap))`,
+                  maxWidth: `calc(${k} * ${tallest} * ${row.ratio} + ${k - 1} * var(--gallery-gap))`,
                 }}
               >
                 {row.items.map((i) => tile(i, row.ratio))}
@@ -445,7 +474,11 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
             )}
           </AnimatePresence>
         </div>
-        {caption && <figcaption className="mt-3 text-[15px] leading-snug text-charcoal/75 [text-wrap:pretty]">{caption}</figcaption>}
+        {caption && (
+          <figcaption style={fit} className="mx-auto mt-3 text-[15px] leading-snug text-charcoal/75 [text-wrap:pretty]">
+            {caption}
+          </figcaption>
+        )}
         {/* What a tile says, for a screen reader: the caption by the pointer is for the eye only. */}
         {items.map((_, i) => (
           <span key={i} id={`${id}-${i}`} className="sr-only">

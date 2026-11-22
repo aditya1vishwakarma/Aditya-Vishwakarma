@@ -3,8 +3,10 @@ import { AnimatePresence, motion as motionComponent, useIsPresent, useReducedMot
 import { ArrowLeft, Maximize2, X } from 'lucide-react';
 import Squircle from '../UI/Squircle';
 import CircularScrollIndicator from '../Writing/CircularScrollIndicator';
+import FloorPlan from '../Writing/FloorPlan';
 import { CARD_SHADOW, FROST_NOISE, GLASS_BACKDROP, GLASS_EDGE, GLASS_TINT } from '../UI/glass';
 import { isCompact } from '../../constants';
+import { useRoomy } from './touch';
 
 const motion = motionComponent as any;
 
@@ -52,7 +54,7 @@ const LEAVE = 0.16;
 /** The head: room above it, its one row — as tall as a list's name or a button, whichever is taller — and room below. */
 export const HEAD_TOP = 'clamp(20px, 2.4vw, 34px)';
 export const HEAD_ROW = 'max(40px, clamp(30px, 3.1vw, 46px))';
-const HEAD_BOTTOM = '16px';
+export const HEAD_BOTTOM = '16px';
 
 /** The room inside the glass, at its sides and its foot: for what's nested in its corners to reach past. */
 export const PANE_PAD = { sides: 'clamp(22px, 2.6vw, 40px)', bottom: 'clamp(24px, 2.8vw, 40px)' };
@@ -649,6 +651,11 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
   // A name in the head's row keeps clear of its buttons — 40px each, 8px apart, and 16px of room — which sit in the
   // usual padding, so a rail's room is already part of the way.
   const titleClear = Math.max(0, (expands ? 88 : 40) + 16 - gutter);
+  // A piece's progress: on a desktop or a tablet, its floor plan at the glass's right; on a phone, the ring.
+  const roomy = useRoomy();
+  const isPiece = (c: PaneCard | null) => c?.look === 'view' && !c.title;
+  // The plan stands in for the scrollbar as soon as a piece is chosen, so the piece is made at the width it keeps.
+  const plan = roomy && isPiece(card);
 
   const actions = useMemo(() => ({ back: onBack, close: onClose }), [onBack, onClose]);
   // How tall the glass is, or will be once it lands: for a piece's column that's as tall as the glass.
@@ -702,7 +709,8 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
           ref={scroller}
           data-pane-scroll=""
           // A list with a rail by its scrollbar has no scrollbar: the rail says where the reader is, and is a way about.
-          data-rail={on?.parts ? '' : undefined}
+          // Nor does a piece with its plan, which says so too.
+          data-rail={on?.parts || plan ? '' : undefined}
           // Never across: a piece sliding in from the right reaches past the glass for a moment.
           className="pane-scroll absolute inset-0 overflow-y-auto overflow-x-hidden"
           style={{
@@ -781,7 +789,17 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
           </div>
         </header>
 
-        {on?.look === 'view' && !on.title && <CircularScrollIndicator key={on.key} scroller={scroller} />}
+        {isPiece(on) &&
+          (roomy ? (
+            // Where a list's rail stands.
+            <FloorPlan
+              key={on!.key}
+              scroller={scroller}
+              style={{ right: RAIL_RIGHT, top: `calc(${HEAD_TOP} + ${HEAD_ROW} + 28px)`, bottom: PANE_PAD.bottom }}
+            />
+          ) : (
+            <CircularScrollIndicator key={on!.key} scroller={scroller} />
+          ))}
         {on?.parts && <PartsRail key={on.key} scroller={scroller} parts={on.parts} under={on.titleScrolls && !on.back ? 'edge' : 'head'} />}
       </Squircle>
     </motion.section>

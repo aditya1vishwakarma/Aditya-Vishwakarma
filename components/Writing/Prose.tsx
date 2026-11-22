@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { ArrowUp, ChevronDown } from 'lucide-react';
 import OptimizedImage from '../UI/OptimizedImage';
 
 // ─── Shared Types ────────────────────────────────────────────────
@@ -200,6 +201,84 @@ export const Caption: React.FC<ProseBaseProps> = ({ children, className = '' }) 
     {children}
   </p>
 );
+
+// ─── Expandable ──────────────────────────────────────────────────
+
+interface ExpandableProps extends ProseBaseProps {
+  /** What its button says. */
+  label: string;
+  /** A line under it: what's inside, so the reader knows what opening it gets them. */
+  summary?: React.ReactNode;
+  /** What the button at its foot says, to close it again. */
+  closeLabel?: string;
+}
+
+/**
+ * A part of a piece kept closed until it's asked for: a row the column's width, its name and what's in it, lifted
+ * when pointed at, as a list's rows are. Opened, what's in it is laid out at once and rises in (transform and
+ * opacity only), so nothing's laid out again frame by frame. Closed, it takes no room at all, so the reading
+ * progress is always of what's there to read: the ring's worked out afresh as it opens and closes.
+ *
+ * A second way to close it waits at its foot; closed from there, the reader's brought back to its row.
+ */
+export const Expandable: React.FC<ExpandableProps> = ({ label, summary, closeLabel = 'Close', children, className = '' }) => {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const row = useRef<HTMLButtonElement>(null);
+
+  const closeFromFoot = () => {
+    setOpen(false);
+    // After it's gone, so the row's where it'll stay.
+    requestAnimationFrame(() => {
+      row.current?.scrollIntoView({ block: 'nearest' });
+      row.current?.focus({ preventScroll: true });
+    });
+  };
+
+  return (
+    <section className={`clear-both mt-14 ${className}`}>
+      <button
+        ref={row}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        className="group relative flex w-full items-start justify-between gap-6 border-y border-charcoal/10 py-6 text-left focus-visible:outline-none"
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-3 inset-y-0 bg-background/80 opacity-0 transition-opacity duration-300 roomy:group-hover:opacity-100 group-focus-visible:opacity-100"
+        />
+        <span className="relative">
+          <span className="block text-[clamp(1.375rem,0.6vw+1.15rem,1.75rem)] font-medium leading-[1.15] tracking-[-0.01em] text-charcoal">
+            {label}
+          </span>
+          {summary && <span className="mt-2 block text-[15px] leading-snug text-charcoal/75">{summary}</span>}
+        </span>
+        <ChevronDown
+          size={22}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className={`relative mt-1 shrink-0 text-charcoal/75 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      <div id={id} hidden={!open} className="pt-4 motion-safe:animate-[rise-in_0.5s_cubic-bezier(0.32,0.72,0,1)_both]">
+        {children}
+        <div className="clear-both mt-10 border-t border-charcoal/10 pt-4">
+          <button
+            type="button"
+            onClick={closeFromFoot}
+            className="-ml-2 flex h-10 items-center gap-2 px-2 text-[12px] font-medium uppercase tracking-[0.16em] text-charcoal/75 transition-colors duration-300 hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          >
+            <ArrowUp size={15} strokeWidth={1.75} aria-hidden="true" />
+            {closeLabel}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 /** Thin horizontal rule for section breaks. */
 export const Divider: React.FC<{ className?: string }> = ({ className = '' }) => (

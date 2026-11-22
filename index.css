@@ -49,6 +49,8 @@
     --glass-veil: rgba(251, 250, 248, 0.85);
     --glass-fade: rgba(251, 250, 248, 0.55);
     --glass-fade-end: rgba(251, 250, 248, 0);
+    /* The lights in a piece's floor plan (FloorPlan.tsx), on in the rooms the reader's walked through: lamplight. */
+    --plan-light: rgba(255, 186, 66, 0.30);
 }
 
 /* Dark: the colours turned over where they're named, so every charcoal, background and moss follows. */
@@ -68,6 +70,9 @@
     --glass-veil: rgba(44, 49, 56, 0.84);
     --glass-fade: rgba(44, 49, 56, 0.55);
     --glass-fade-end: rgba(44, 49, 56, 0);
+    /* The day's step from the glass, at night: +0.049 in OKLCH lightness and +0.034 in chroma, at the same amber (87°),
+       #4B3F22 on the slate. Translucent amber alone would go olive on the slate's teal. */
+    --plan-light: rgba(113, 74, 9, 0.45);
 }
 
 @layer utilities {
@@ -85,10 +90,22 @@
         --measure: 46rem;
         /* Thin margins either side, split in two; narrower, the pane's own padding is the margin. */
         --gutter: 0px;
+        /* The margin at the right, where it's more than the gutter: the floor plan's room (below). */
+        --room-right: var(--gutter);
+    }
+    /*
+     * On a desktop or a tablet (`roomy`), the piece's floor plan stands at the glass's right (FloorPlan.tsx), and the
+     * piece keeps clear of it: `--plan-room`, from the glass's edge, set by WritingLayout. Stacked, the whole piece
+     * steps in from it, less the pane's own padding.
+     */
+    @media (width >= 740px) and (height >= 500px) and (width < 1024px) {
+        .writing-piece { padding-right: max(0px, var(--plan-room, 0px) - var(--pad-x)); }
     }
     @media (width >= 1024px) and (height >= 500px) {
         .writing-piece {
             --gutter: clamp(24px, 3vw, 56px);
+            /* Split in two, the column runs to the glass's edge, so its right margin is the plan's room. */
+            --room-right: max(var(--gutter), var(--plan-room, 0px));
             /*
              * The details' column never scrolls, so its room and its small type are shares of the glass's height
              * (--pane-h, from the pane): a laptop's (860px) at about the sizes they'd have anyway, a short window's
@@ -115,13 +132,19 @@
         container-type: inline-size;
     }
     .writing-flow {
-        --text: min(100cqi - 2 * var(--gutter), var(--measure));
+        --text: min(100cqi - var(--gutter) - var(--room-right), var(--measure));
+        /* Centred in the column, unless that would reach into the room at its right: then only as far left as it must. */
+        --text-left: min((100cqi - var(--text)) / 2, 100cqi - var(--room-right) - var(--text));
         width: var(--text);
-        margin-inline: auto;
+        margin-left: var(--text-left);
         /* What sits beside the text (`beside`) stays within it. */
         display: flow-root;
     }
-    .bleed-full { margin-inline: calc((var(--text) - 100cqi) / 2 + var(--gutter)); }
+    /* From the gutter at the left to the room at the right. */
+    .bleed-full {
+        margin-left: calc(var(--gutter) - var(--text-left));
+        margin-right: calc(var(--text-left) + var(--text) + var(--room-right) - 100cqi);
+    }
 
     /* Pictures are never wider than their room, and centred in it. As a default only (no weight of its own), so a
        picture's own classes — a gallery tile's, filling it — always win. */
@@ -137,4 +160,10 @@
         max-width: 100%;
         overflow-x: auto;
     }
+}
+
+/* What's in an Expandable (Prose), rising in as it opens: transform and opacity only. */
+@keyframes rise-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
 }

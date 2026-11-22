@@ -11,7 +11,31 @@ const LocallyHostedApps = () => {
       date="October 2026"
       readTime="2 min read"
     >
-      <Section>
+      {/* What I built, first: the drawing calendar, in the box a working prototype gets. Paste CDN links into
+          `items`. Each entry: { src, alt, caption? } — add type: 'video' for clips. */}
+      <MediaGallery
+        lead
+        items={[
+          {
+            src: 'https://images.adityavishwakarma.com/projectvideos/DrawingCal.avif',
+            alt: 'Draw.Home Home Page View',
+            caption: 'Home Page',
+          },
+          {
+            src: 'https://images.adityavishwakarma.com/projectvideos/Stopwatch.avif',
+            alt: 'Stop Watch View',
+            caption: 'Stop Watch or Timer',
+          },
+          {
+            src: 'https://images.adityavishwakarma.com/projectvideos/Art%20Practice%201.avif',
+            alt: 'Journal Entry View',
+            caption: 'Journal Entry',
+          },
+        ]}
+        caption="draw.home."
+      />
+
+      <Section className="mb-4">
         <Lead>
           This is an ongoing process and learning, and at the time of writing this post, October 2026, I've only just started the journey!
         </Lead>
@@ -55,31 +79,6 @@ const LocallyHostedApps = () => {
         <P>
           Just as an example, here's a simple app I created in an evening to help me keep track of my drawing practice. This is a good example of the perfect self-hosted app. It's super light and 'inconsequential' so I can just keep it running on my local server. I find that it was easier to create the app on this via just TypeScript than do the entire thing on iOS like I did with Placemarks.
         </P>
-
-        {/* Paste CDN links into `items`. Each entry: { src, alt, caption? } — add type: 'video' for clips. */}
-        <MediaGallery
-          bleed="wide"
-          orientation="landscape"
-          align="start"
-          items={[
-            {
-              src: 'https://images.adityavishwakarma.com/projectvideos/DrawingCal.avif',
-              alt: 'Draw.Home Home Page View',
-              caption: 'Home Page',
-            },
-            {
-              src: 'https://images.adityavishwakarma.com/projectvideos/Stopwatch.avif',
-              alt: 'Stop Watch View',
-              caption: 'Stop Watch or Timer',
-            },
-            {
-              src: 'https://images.adityavishwakarma.com/projectvideos/Art%20Practice%201.avif',
-              alt: 'Journal Entry View',
-              caption: 'Journal Entry',
-            },
-          ]}
-          caption="draw.home."
-        />
       </Section>
     </WritingLayout>
   );

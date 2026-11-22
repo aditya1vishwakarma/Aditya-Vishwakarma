@@ -1,6 +1,7 @@
 import React from 'react';
 import WritingLayout from '../../components/Writing/WritingLayout';
 import * as Prose from '../../components/Writing/Prose';
+import JourneyDiagram from './placemarks/JourneyDiagram';
 const { Section, Lead, P, H2, H3, Bold, List, ListItem, Img, MediaGallery, Divider } = Prose;
 
 const Placemarks = () => {
@@ -11,43 +12,45 @@ const Placemarks = () => {
       date="June 2026"
       readTime="5 min read"
     >
-      <Section>
+      {/* What I built, first: the app's screens, in the box a working prototype gets. */}
+      <MediaGallery
+        lead
+        items={[
+          {
+            type: 'image',
+            src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Home%20View.avif',
+            alt: 'Screenshot of the Placemarks home grid',
+            caption: "Current Home Page Layout.",
+          },
+          {
+            type: 'image',
+            src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Collection_Detail.avif',
+            alt: 'Collections - Easy way to group a trip\'s photos together.',
+            caption: "Collections - Easy way to group a trip\'s photos together.",
+          },
+          {
+            type: 'video',
+            src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Suggestions%20%26%20Tagging.mp4',
+            alt: 'How tagging photos looks like. Photos are processed fully on-device!',
+            caption: 'How tagging photos looks like. Photos are processed fully on-device!',
+          },
+        ]}
+      />
+
+      <Section className="mb-4">
         <Lead>
           Placemarks (formerly Architextures) is an app for organizing the buildings and spaces that inspire you. (Coming to TestFlight Mid-November)
         </Lead>
       </Section>
 
       <Section>
+        <JourneyDiagram />
         <P>
           The idea is simple. Take a photo of a building, write about what caught your eye, and the app suggests tags for its style, elements, and vibe; accept, reject, or add your own. Over time it becomes a visual journal of what you notice in the world around you!
         </P>
         <P>
           Placemarks is deliberately not a mood board. Pinterest is for collecting what other people made; the point with this app is to curate what <em>you</em> stood in front of. This distinction is what shaped the user experience. The app opens to a grid of photos you've added to it, and a persistent "+" button that opens the camera. Just in case though, can also import from your camera roll. This means that your library is most likely to be something you saw and chose to keep, not something you scrolled past and maybe saved. Much more intentional.
         </P>
-
-        <MediaGallery
-          bleed="wide"
-          items={[
-            {
-              type: 'image',
-              src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Home%20View.avif',
-              alt: 'Screenshot of the Placemarks home grid',
-              caption: "Current Home Page Layout.",
-            },
-            {
-              type: 'image',
-              src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Collection_Detail.avif',
-              alt: 'Collections - Easy way to group a trip\'s photos together.',
-              caption: "Collections - Easy way to group a trip\'s photos together.",
-            },
-            {
-              type: 'video',
-              src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Suggestions%20%26%20Tagging.mp4',
-              alt: 'How tagging photos looks like. Photos are processed fully on-device!',
-              caption: 'How tagging photos looks like. Photos are processed fully on-device!',
-            },
-          ]}
-        />
 
         <H3>I went in with three goals in mind:</H3>
         <List type="numbered">

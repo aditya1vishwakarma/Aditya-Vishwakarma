@@ -186,6 +186,16 @@ const SCENE_UP_MS = 1000;
 /** The nav and the controls wait no longer than this after the type starts, for a scene that's slow or never comes. */
 const NAV_LATEST_MS = 4000;
 
+/**
+ * The name and the title's face, in: Switzer, asked for outright. `document.fonts.ready` alone settles before the page
+ * has asked for it, so the type would come in in Helvetica and change. A face that fails settles it all the same.
+ */
+const heroFonts = () =>
+  Promise.all([document.fonts?.load('500 1em Switzer'), document.fonts?.ready]).then(
+    () => undefined,
+    () => undefined,
+  );
+
 /** From a block's last baseline down to the bottom of its box, read off a point set on that baseline. */
 const belowBaseline = (block: HTMLElement) => {
   const probe = block.querySelector('.hero-baseline');
@@ -258,7 +268,7 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
     };
     measure();
     // Measured again once the fonts are in: until then the lines are set in whatever stood in for them.
-    document.fonts?.ready.then(() => {
+    heroFonts().then(() => {
       raf = requestAnimationFrame(measure);
     });
     return () => cancelAnimationFrame(raf);
@@ -272,10 +282,11 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
       <TextHaze target={name} layout={place?.key ?? ''} on={hazeOn} tint={HAZE.tint} />
       <TextHaze target={title} layout={place?.key ?? ''} on={hazeOn} tint={small ? HAZE.phoneTitle : HAZE.tint} />
       <h1 ref={name} className="hero-name" data-hero-text="name" data-shown={shown} style={{ bottom: place?.name ?? margin, '--fit': place?.nameFit ?? 1 } as React.CSSProperties}>
-        <span data-line="" className="hero-reveal" style={{ letterSpacing: '-0.035em', ...delay(0) }}>
+        {/* Tracked in only a touch: any tighter and Aditya's t and y touch. */}
+        <span data-line="" className="hero-reveal" style={{ letterSpacing: '-0.01em', ...delay(0) }}>
           Aditya
         </span>{' '}
-        <span data-line="" className="hero-reveal" style={{ letterSpacing: '-0.02em', ...delay(0.15) }}>
+        <span data-line="" className="hero-reveal" style={{ letterSpacing: '-0.01em', ...delay(0.15) }}>
           Vishwakarma
           <span className="hero-baseline" />
         </span>
@@ -346,7 +357,7 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
       started = true;
       setStage('in');
     };
-    document.fonts?.ready.then(start);
+    heroFonts().then(start);
     const timer = window.setTimeout(start, 900);
     return () => {
       started = true;

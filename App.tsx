@@ -25,6 +25,8 @@ const App: React.FC = () => (
         {/* Old addresses for the mood board, kept so existing links still land. */}
         <Route path="/moodboard" element={<Navigate to={MIND_MUSEUM} replace />} />
         <Route path="/moodboard-museum" element={<Navigate to={MIND_MUSEUM} replace />} />
+        {/* Keep This Vibe's old address, from when it was the DJX Project. */}
+        <Route path="/works/djx-project" element={<Navigate to="/works/keepthisvibe" replace />} />
         <Route path="*" element={<HomeHero />} />
       </Routes>
     </div>

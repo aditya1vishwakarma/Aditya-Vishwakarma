@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useIsPresent } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Github, Instagram, Linkedin, Mail, Twitter } from 'lucide-react';
-import { BLOG_POSTS, MOBILE_MAX, PHOTOS, PROJECTS, SHORT_MAX, SOCIAL_LINKS } from '../../constants';
+import { BLOG_POSTS, PHOTOS, PROJECTS, SOCIAL_LINKS } from '../../constants';
 import type { Project } from '../../types';
 import Squircle from '../UI/Squircle';
 import { PANE_PAD, PANE_TITLE, usePaneHeld, usePaneLook, usePaneRadius, usePaneSettled, usePaneTitle } from './SectionPane';
 import { photoPath } from './routes';
 import { usePhotoGestures } from './photoGestures';
-import { useTouch } from './touch';
+import { useRoomy, useTouch } from './touch';
 
 const { useNavigate } = ReactRouterDOM as any;
 
@@ -237,19 +237,6 @@ const preload = (src: string) => {
 const preloadHeld = (src: string) => {
   const img = preload(src);
   img.decode?.().then(() => heldImages.set(src, img), () => {});
-};
-
-/** Whether there's room for a desktop's lists, the pane beside the tree rather than over it: `roomy:` in index.css, for what's sized in script. */
-const ROOMY = `(width >= ${MOBILE_MAX}px) and (height >= ${SHORT_MAX}px)`;
-const useRoomy = () => {
-  const [roomy, setRoomy] = useState(() => window.matchMedia(ROOMY).matches);
-  useEffect(() => {
-    const query = window.matchMedia(ROOMY);
-    const onChange = () => setRoomy(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
-  return roomy;
 };
 
 /**
