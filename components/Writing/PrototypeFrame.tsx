@@ -13,6 +13,11 @@ interface PrototypeFrameProps {
    * `<channel>:theme` to it, when the site's look turns over.
    */
   channel: string;
+  /**
+   * A line under it: what it is, or what it isn't. It sits in the clear band the prototype keeps at its foot (room
+   * for the phone's shadow), so it takes no height from the prototype or the piece's first lines.
+   */
+  caption?: string;
   className?: string;
 }
 
@@ -26,7 +31,7 @@ interface PrototypeFrameProps {
  * Like a pane's pictures, it waits for the glass to land and the card to come in (`usePaneSettled`) before it
  * loads, and fades up once it's drawn. The site's look is passed on as it's chosen, so it's never the other way out.
  */
-const PrototypeFrame: React.FC<PrototypeFrameProps> = ({ src, title, channel, className = '' }) => {
+const PrototypeFrame: React.FC<PrototypeFrameProps> = ({ src, title, channel, caption, className = '' }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const theme = useTheme();
   const themeNow = useRef(theme);
@@ -81,6 +86,12 @@ const PrototypeFrame: React.FC<PrototypeFrameProps> = ({ src, title, channel, cl
           onLoad={() => setReady(true)}
           className={`absolute inset-0 h-full w-full border-0 bg-transparent transition-opacity duration-500 ${ready ? 'opacity-100' : 'opacity-0'}`}
         />
+      )}
+      {caption && (
+        // Stacked, it starts at the gutter and stops short of the scroll ring, which floats over the glass's foot
+        <figcaption className="pointer-events-none absolute inset-x-0 bottom-1 pl-4 pr-16 text-left text-[12px] leading-4 text-charcoal/75 split:px-4 split:text-center">
+          {caption}
+        </figcaption>
       )}
     </figure>
   );

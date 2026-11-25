@@ -20,6 +20,7 @@ const KeepThisVibe = () => {
         src="/prototypes/keep-this-vibe/index.html"
         title="Keep This Vibe, a working prototype of the feature"
         channel="kv-proto"
+        caption="A concept for Spotify’s DJ, run on the model in this post. Not affiliated with Spotify."
       />
 
       <Section className="mb-4">
@@ -242,9 +243,9 @@ const KeepThisVibe = () => {
             The key product decisions, all informed by the data:
           </P>
           <List>
-            <ListItem><Bold>Session-aware anchoring.</Bold> Short sessions (fewer than 5 songs) use the most recent track. Longer sessions compute a weighted centroid. The data showed that vibe space is continuous, not clustered, so a centroid approach works better than trying to snap to discrete moods.</ListItem>
+            <ListItem><Bold>Session-aware anchoring.</Bold> The lock reads your last five songs, the newest counting most, so the last three carry about 70% of it. Lock after one song and it anchors to that song. What you played half an hour ago doesn't count at all. The data showed that vibe space is continuous, not clustered, so a weighted centroid works better than trying to snap to discrete moods. One exception, which the prototype caught: if the song playing when you lock falls outside the lock your last few songs would make, it's a new direction, not a one-off. Locking right then is the clearest signal there is, so the lock follows that song instead.</ListItem>
             <ListItem><Bold>Confidence-adjusted thresholds.</Bold> Consistent sessions get tight recommendations; exploratory sessions stay loose. This came directly from the distance distribution analysis. The median nearest-neighbor distance is just 0.07, but the 95th percentile is 0.31. That range matters.</ListItem>
-            <ListItem><Bold>Genre as a soft boost, not a filter.</Bold> Genre coherence in the similarity index is roughly 10%, low by design. A genre match gets a small similarity bonus, but nothing gets excluded.</ListItem>
+            <ListItem><Bold>Genre first, then sound.</Bold> Genre coherence in the similarity index is roughly 10%, low by design, so on its own the index will follow a garage rock song with metalcore that merely sounds alike. The lock takes the vibe's genres, skipping labels too broad to mean much ("modern rock" covers both), widens them to their family, the genres most often tagged on the same artists, and picks from that family first, then by how close each song sounds. For a new direction, the family comes from that one song (Butter by BTS has just two genres of its own).</ListItem>
             <ListItem><Bold>Skip-rate monitoring.</Bold> If a user starts skipping 70% or more of locked recommendations, the system asks "Still vibing?" rather than stubbornly continuing. The data showed that some listening patterns, focus work and drifting exploration in particular, do not respond well to vibe locking at all.</ListItem>
             <ListItem><Bold>Gradual timer expiry.</Bold> The last three songs before the lock expires gradually widen the recommendation space. The user gets offered a one-tap extension. No hard cutoff.</ListItem>
           </List>
