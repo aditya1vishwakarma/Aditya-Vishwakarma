@@ -51,6 +51,8 @@
     --glass-fade-end: rgba(251, 250, 248, 0);
     /* The lights in a piece's floor plan (FloorPlan.tsx), on in the rooms the reader's walked through: lamplight. */
     --plan-light: rgba(255, 186, 66, 0.30);
+    /* The reader's shirt in the floor plan: a red, the same by day and by night. */
+    --plan-shirt: #B42518;
 }
 
 /* Dark: the colours turned over where they're named, so every charcoal, background and moss follows. */

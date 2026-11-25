@@ -38,13 +38,13 @@ const CADENCE = 1.6;
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 /**
- * The reader, as the slim figure an architect draws in for scale, front on: a small head, a shirt in the site's moss
- * (so it turns over with the look) with its sleeves to the wrist, trousers tapering to the feet; head to foot 16px.
+ * The reader, as the slim figure an architect draws in for scale, front on: a small head, a red shirt (`--plan-shirt`)
+ * with its sleeves to the wrist, trousers tapering to the feet; head to foot 16px.
  */
 const FIGURE = { w: 9, h: 16 };
 const SHIRT = 'M3.05 4.05C3.9 3.7 5.1 3.7 5.95 4.05C6.35 4.2 6.5 4.6 6.45 5.1L5.95 9.45H3.05L2.55 5.1C2.5 4.6 2.65 4.2 3.05 4.05Z';
-const MOSS = { fill: 'var(--color-moss)' };
-const MOSS_LINE = { stroke: 'var(--color-moss)' };
+const SHIRT_FILL = { fill: 'var(--plan-shirt)' };
+const SHIRT_LINE = { stroke: 'var(--plan-shirt)' };
 /**
  * Its walk, at a point in it: each step a half-turn of `phase`, one foot lifted and drawn in through it, then the
  * other, the arm against it swinging forward. Stood, at a whole number of half-turns, both feet down.
@@ -135,7 +135,7 @@ const Table: React.FC<{ F: number; seated: boolean; fade?: string }> = ({ F, sea
       <circle cx={9} cy={F - 12.3} r={1.45} fill="currentColor" />
       <path
         d={`M7.55 ${F - 10}C8.4 ${F - 10.35} 9.6 ${F - 10.35} 10.45 ${F - 10}C10.85 ${F - 9.85} 11 ${F - 9.45} 10.95 ${F - 8.95}L10.6 ${F - 5.75}H7.4L7.05 ${F - 8.95}C7 ${F - 9.45} 7.15 ${F - 9.85} 7.55 ${F - 10}Z`}
-        style={MOSS}
+        style={SHIRT_FILL}
       />
       <path
         d={`M7.1 ${F - 9.3}L6.7 ${F - 6.5}L8.15 ${F - 6.2}M10.9 ${F - 9.3}L11.3 ${F - 6.5}L9.85 ${F - 6.2}`}
@@ -143,7 +143,7 @@ const Table: React.FC<{ F: number; seated: boolean; fade?: string }> = ({ F, sea
         strokeWidth={1}
         strokeLinecap="round"
         strokeLinejoin="round"
-        style={MOSS_LINE}
+        style={SHIRT_LINE}
       />
     </g>
     <path d={`M2.5 ${F - 5.5}H15.5`} stroke="currentColor" />
@@ -157,8 +157,8 @@ const Table: React.FC<{ F: number; seated: boolean; fade?: string }> = ({ F, sea
  * are shut, and swing open as the reader passes them (and shut again if they go back); the lights are on in the rooms
  * they've walked through. The reader is the little figure walking down it, and beside it is the name of the room
  * they're in. At the foot of the last room there's a table: they walk up to it, and once they've read to the end, they
- * sit down at it. Hairlines in the look's charcoal, the lights warm (`--plan-light`) and the reader's shirt the site's
- * moss, so it's the same by day and by night. The figure's drawn each frame by transform alone; React only hears when a
+ * sit down at it. Hairlines in the look's charcoal, the lights warm (`--plan-light`) and the reader's shirt red
+ * (`--plan-shirt`), the same by day and by night. The figure's drawn each frame by transform alone; React only hears when a
  * door's passed. A phone keeps the ring (CircularScrollIndicator).
  */
 const FloorPlan: React.FC<Props> = ({ scroller, style }) => {
@@ -323,8 +323,8 @@ const FloorPlan: React.FC<Props> = ({ scroller, style }) => {
             <circle cx={4.5} cy={1.75} r={1.45} fill="currentColor" />
             <path d="M3.15 9.3H5.85L5.8 10.5H3.2Z" fill="currentColor" />
             <path ref={legs} d={legsAt(0)} stroke="currentColor" strokeWidth={1.15} />
-            <path ref={arms} d={armsAt(0)} strokeWidth={1} style={MOSS_LINE} />
-            <path d={SHIRT} style={MOSS} />
+            <path ref={arms} d={armsAt(0)} strokeWidth={1} style={SHIRT_LINE} />
+            <path d={SHIRT} style={SHIRT_FILL} />
           </svg>
         </div>
         {/* The table, in front of whoever's at it. */}
