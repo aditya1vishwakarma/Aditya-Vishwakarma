@@ -16,6 +16,12 @@ interface OptimizedImageProps {
   height?: number | string;
 }
 
+/**
+ * Pictures already loaded this visit. Coming back to one (a piece opened again, say) it's in the browser's cache, so
+ * it's drawn at once: no shimmer, and no blurring in, as if it were loading afresh.
+ */
+const loadedSrcs = new Set<string>();
+
 const OptimizedImage: React.FC<OptimizedImageProps> = ({
   src,
   alt,
@@ -27,7 +33,8 @@ const OptimizedImage: React.FC<OptimizedImageProps> = ({
   width,
   height
 }) => {
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [seen] = useState(() => loadedSrcs.has(src));
+  const [isLoaded, setIsLoaded] = useState(seen);
   const [error, setError] = useState(false);
 
   return (
@@ -60,9 +67,12 @@ const OptimizedImage: React.FC<OptimizedImageProps> = ({
         alt={alt}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
-        onLoad={() => setIsLoaded(true)}
+        onLoad={() => {
+          setIsLoaded(true);
+          loadedSrcs.add(src);
+        }}
         onError={() => setError(true)}
-        initial={{ opacity: 0, scale: 1.05, filter: 'blur(10px)' }}
+        initial={seen ? false : { opacity: 0, scale: 1.05, filter: 'blur(10px)' }}
         animate={{
           opacity: isLoaded ? 1 : 0,
           scale: isLoaded ? 1 : 1.05,

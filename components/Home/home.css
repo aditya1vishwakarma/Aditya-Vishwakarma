@@ -63,12 +63,14 @@
 
 /*
  * A narrow screen: the name at the width of the screen, short of a fifth of
- * its height, and the title above it, flush left. A phone held sideways sets
- * them as a desktop does, at its own size, clear of the tree.
+ * its height, and the title above it, flush left. 15vw runs Switzer's
+ * Vishwakarma past the right margin, so --fit sets it back to end on it
+ * (HomeHero.tsx). A phone held sideways sets them as a desktop does, at its
+ * own size, clear of the tree.
  */
 @media (width < 740px) {
   .hero-name {
-    font-size: clamp(2.75rem, min(15vw, 18vh), 7rem);
+    font-size: calc(clamp(2.75rem, min(15vw, 18vh), 7rem) * var(--fit, 1));
   }
 
   .hero-title {
@@ -248,6 +250,24 @@
 @media (hover: none) {
   .hero-edge-top {
     height: max(1px, env(safe-area-inset-top, 0px));
+  }
+}
+
+.hero-edge-foot {
+  bottom: 0;
+  height: env(safe-area-inset-bottom, 0px);
+}
+
+/*
+ * On a phone with Safari's toolbar up, the page ends at the toolbar and there's no inset at the foot, so a strip as
+ * deep as the inset would be nothing, and Safari would read the scene's own sky there instead. So on a touch screen
+ * it's never less than 6px on the screen, and runs 8px on past the foot, under the toolbar, as Safari wants a strip
+ * to reach its edge.
+ */
+@media (hover: none) {
+  .hero-edge-foot {
+    bottom: -8px;
+    height: calc(max(6px, env(safe-area-inset-bottom, 0px)) + 8px);
   }
 }
 

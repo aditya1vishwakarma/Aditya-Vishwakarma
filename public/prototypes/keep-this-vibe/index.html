@@ -2219,6 +2219,13 @@
       border-radius: 14px;
     }
 
+    /* Jumping to a step: everything lands where it would be, under the veil, without animating there */
+    html.ff .screen *,
+    html.ff .screen *::before,
+    html.ff .screen *::after {
+      transition: none !important;
+    }
+
     .veil {
       position: absolute;
       inset: 0;
@@ -2358,14 +2365,28 @@
     .p-segs {
       display: flex;
       gap: 4px;
-      margin-bottom: 12px;
+      margin: -8px 0 4px;
     }
 
-    .p-segs i {
+    /* Each bar is a button: a tap goes straight to that step. The room above and below it is there to hit. */
+    .p-seg {
       flex: 1;
+      padding: 8px 0;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .p-seg i {
+      display: block;
       height: 2px;
       background: var(--rule);
       overflow: hidden;
+      transition: transform .15s ease;
+    }
+
+    .p-seg:hover i {
+      transform: scaleY(2);
     }
 
     .p-segs b {
@@ -3261,7 +3282,7 @@
     <aside class="panel" aria-label="About this prototype">
       <!-- While it runs itself: the story, on top -->
       <section class="p-sec" id="pDemo">
-        <div class="p-segs" id="pSegs" aria-hidden="true"></div>
+        <div class="p-segs" id="pSegs" role="group" aria-label="Steps"></div>
         <div class="p-swap" id="pStory" aria-live="polite">
           <div class="p-count" id="pCount"></div>
           <h2 class="p-st" id="pTitle"></h2>
@@ -4424,9 +4445,14 @@
       const CANCEL = Symbol('cancel');
       let demoTk = null;
 
-      $('pSegs').innerHTML = STORY.map(() => '<i><b></b></i>').join('');
+      $('pSegs').innerHTML = STORY.map(([t], k) => `<button class="p-seg" data-step="${k}" aria-label="Go to step ${k + 1}, ${t}"><i><b></b></i></button>`).join('');
+      $('pSegs').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) jumpTo(+b.dataset.step); });
 
       function setStep(i, dur, { pop = true } = {}) {
+        if (ff >= 0) {
+          if (i < ff) { Object.assign(story, { i, dur, el: 0 }); return; }
+          landJump();
+        }
         if (S.watch) dur *= 1.25;                      // popovers need reading time
         Object.assign(story, { i, dur, el: 0 });
         if (pop) showPop(i);
@@ -4451,6 +4477,7 @@
 
       // Pause-aware timing: time only passes while the prototype is in view
       function wait(ms, tk) {
+        if (ff >= 0) return tk.cancelled ? Promise.reject(CANCEL) : Promise.resolve();
         return new Promise((res, rej) => {
           let left = ms, prev = performance.now();
           (function tick(now) {
@@ -4465,6 +4492,11 @@
       const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       const easeInOutSine = t => -(Math.cos(Math.PI * t) - 1) / 2;   // gets going sooner: reads as a finger
       function tween(ms, fn, tk, ease = easeOut) {
+        if (ff >= 0) {                                 // jumping: straight to where it ends
+          if (tk.cancelled) return Promise.reject(CANCEL);
+          fn(ease(1));
+          return Promise.resolve();
+        }
         return new Promise((res, rej) => {
           let el = 0, prev = performance.now();
           (function tick(now) {
@@ -4514,6 +4546,7 @@
       const ghostHide = () => ghost.classList.remove('show', 'tap');
 
       async function cut(fn, tk) {
+        if (ff >= 0) return fn();                      // jumping: already under the veil
         hidePop();
         const v = $('veil');
         v.classList.add('on');
@@ -4524,9 +4557,35 @@
         await wait(240, tk);
       }
 
-      async function runDemo(tk) {
-        for (; ;) {
-          await cut(() => resetState(36), tk);
+      // Going to a step from its bar. Under the veil, the demo runs from the top to that step at once (every wait
+      // passes instantly, transitions are off), so the step starts exactly as it would have. Then the veil lifts.
+      let ff = -1;
+      async function coverJump(to, reset, tk) {
+        hidePop();
+        $('veil').classList.add('on');
+        await wait(300, tk);
+        root.classList.add('ff');
+        ff = to;
+        reset();
+      }
+      function landJump() {
+        ff = -1;
+        settle();
+        void screen.offsetWidth;                       // the state it jumped to, set without animating
+        root.classList.remove('ff');
+        setTimeout(() => $('veil').classList.remove('on'), 60);
+      }
+      function jumpTo(i) {
+        if (S.mode === 'demo') startDemo(i);
+      }
+
+      // What a jump clears: anything DJ was still saying from the steps it skipped through
+      const settle = () => { hideDjCard(); $('toast').classList.remove('show'); };
+
+      async function runDemo(tk, from = -1) {         // from: a step to jump to, the first included
+        for (; ; from = -1) {
+          if (from >= 0) await coverJump(from, () => resetState(36), tk);
+          else await cut(() => resetState(36), tk);
 
           // 01 · DJ finds your groove (short, so the switch-up comes soon)
           setStep(0, 1700);
@@ -4642,7 +4701,7 @@
       let popStep = -1, popTimer = 0;
 
       function showPop(i) {
-        if (!S.watch) return;
+        if (!S.watch || ff >= 0) return;
         const [title, body] = STORY[i] || STORY_END_WATCH;
         popStep = i;
         pop.classList.remove('show');
@@ -4702,10 +4761,12 @@
         }
       }
 
-      function startDemo() {
+      function startDemo(from = -1) {
         if (demoTk) demoTk.cancelled = true;
         demoTk = { cancelled: false };
-        runDemo(demoTk).catch(e => { if (e !== CANCEL) console.error(e); });
+        ff = -1;
+        root.classList.remove('ff');
+        runDemo(demoTk, from).catch(e => { if (e !== CANCEL) console.error(e); });
       }
 
       function renderMode() {

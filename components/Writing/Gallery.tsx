@@ -38,6 +38,8 @@ interface MediaGalleryProps {
    * where a run won't split evenly, the shorter row comes first, so the first picture is the largest.
    */
   lead?: boolean;
+  /** Its videos all play by themselves, each round and round, while it's on screen. Not with reduced motion on. */
+  autoplay?: boolean;
   /** Kept so older pages read the same: the grid lays itself out. */
   orientation?: 'portrait' | 'landscape' | 'square';
   align?: 'center' | 'start';
@@ -134,19 +136,29 @@ const canPoint = () => typeof window !== 'undefined' && window.matchMedia('(hove
  *   follows the pointer, with its number; if not, nothing does. The gallery's own caption is under it.
  * - A video plays, muted, while it's lifted, a line in its corner running as it plays. Where there's a pointer, it's
  *   loaded once the gallery's in view, so it starts as soon as it's pointed at.
+ * - With `autoplay`, its videos all play by themselves, each round and round, while it's on screen and the page is in
+ *   front; a tile pointed at lifts as ever, and goes on playing. Nothing in the grid plays while the viewer's open.
  * - Chosen (a click, a tap, Enter), it opens in the viewer over the pane, at full size with its caption: arrows,
  *   keys and a swipe step through them, Escape or the backdrop puts it away.
  * - Its items' shapes are read as the pane settles; it comes in once they're known, tile by tile, the first time it
  *   scrolls into view, so nothing moves once it's there.
  */
-export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, bleed, beside, lead, className = '' }) => {
+export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, bleed, beside, lead, autoplay, className = '' }) => {
   const id = useId();
   const still = useReducedMotion();
   const grid = useRef<HTMLDivElement>(null);
   const videos = useRef<(HTMLVideoElement | null)[]>([]);
-  // Each video's line, how far it's played; and which video's playing, its frames moving (not waiting on the file).
+  // Each video's line, how far it's played; and which videos are playing, their frames moving (not waiting on the file).
   const lines = useRef<(HTMLSpanElement | null)[]>([]);
-  const [playing, setPlaying] = useState<number | null>(null);
+  const [playing, setPlaying] = useState<ReadonlySet<number>>(() => new Set());
+  const markPlaying = (index: number, on: boolean) =>
+    setPlaying((p) => {
+      if (p.has(index) === on) return p;
+      const next = new Set(p);
+      if (on) next.add(index);
+      else next.delete(index);
+      return next;
+    });
   const [pointer] = useState(canPoint);
   const [active, setActive] = useState<number | null>(null);
   // The caption by the pointer: which captioned tile's it last showed (kept as it goes), and where it is, gliding after it.
@@ -162,6 +174,10 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
   const [open, setOpen] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(!!still);
   const n = items.length;
+  // With `autoplay`: whether the gallery's on screen, and the page in front, as its videos wait while either isn't.
+  const runs = !!autoplay && !still;
+  const [onScreen, setOnScreen] = useState(false);
+  const [pageShown, setPageShown] = useState(() => typeof document === 'undefined' || !document.hidden);
 
   // Each item's shape: given, or read from its file once the pane's settled (a picture's or a video's own size). One
   // that can't be read is taken as a photo; so is any not read within 4s.
@@ -220,6 +236,22 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
     io.observe(el);
     return () => io.disconnect();
   }, [revealed]);
+
+  // With `autoplay`, whether it's on screen and the page is in front, all along.
+  useEffect(() => {
+    const el = grid.current;
+    if (!runs || !el) return;
+    const io = new IntersectionObserver((entries) => setOnScreen(entries[entries.length - 1].isIntersecting), {
+      threshold: 0.25,
+    });
+    io.observe(el);
+    const onVisibility = () => setPageShown(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [runs]);
 
   /** Lift a tile: as far as LIFT, or less where it would reach past the gallery, from the side that keeps it in. */
   const enter = useCallback((index: number, cell: HTMLElement) => {
@@ -291,24 +323,34 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
     chipShown.current = true;
   };
 
-  // A video plays while it's lifted, its line following it.
+  // What's meant to be playing: the lifted tile's video; or, with `autoplay`, all of them, while the gallery's on
+  // screen and the page is in front. Nothing, while the viewer's open. One flag a tile, so it's a dependency as is.
+  const all = runs && inView && onScreen && pageShown;
+  const meant = items.map((it, i) => (it.type === 'video' && open === null && (all || i === active) ? '1' : '0')).join('');
+
+  // Those play, the others wait where they are; their lines follow them.
   useEffect(() => {
+    const on: number[] = [];
     videos.current.forEach((v, i) => {
       if (!v) return;
-      if (i === active) v.play().catch(() => {});
-      else v.pause();
+      if (meant[i] === '1') {
+        v.play().catch(() => {});
+        on.push(i);
+      } else v.pause();
     });
-    const v = active === null ? null : videos.current[active];
-    const line = active === null ? null : lines.current[active];
-    if (!v || !line) return;
+    if (!on.length) return;
     let frame = 0;
     const tick = () => {
-      if (v.duration) line.style.transform = `scaleX(${v.currentTime / v.duration})`;
+      for (const i of on) {
+        const v = videos.current[i];
+        const line = lines.current[i];
+        if (v?.duration && line) line.style.transform = `scaleX(${v.currentTime / v.duration})`;
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active]);
+  }, [meant]);
 
   const tile = (index: number, ratio: number) => {
     const item = items[index];
@@ -326,10 +368,10 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
           muted
           loop
           playsInline
-          preload={pointer && inView ? 'auto' : 'metadata'}
-          onPlaying={() => setPlaying(index)}
-          onPause={() => setPlaying((p) => (p === index ? null : p))}
-          onWaiting={() => setPlaying((p) => (p === index ? null : p))}
+          preload={inView && (pointer || runs) ? 'auto' : 'metadata'}
+          onPlaying={() => markPlaying(index, true)}
+          onPause={() => markPlaying(index, false)}
+          onWaiting={() => markPlaying(index, false)}
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-contain"
           style={{ objectPosition: item.position }}
@@ -391,18 +433,18 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
           }}
         >
           {media}
-          {/* A video's mark: its play sign, which beats while it's lifted and still loading, and once it's playing, a
-              line beside it running as it plays. Dark, so it reads over any frame. */}
+          {/* A video's mark: its play sign, which beats while it's meant to be playing and still loading, and once it's
+              playing, a line beside it running as it plays. Dark, so it reads over any frame. */}
           {item.type === 'video' && (
             <span aria-hidden="true" className="absolute bottom-2 left-2 flex h-7 items-center bg-black/45 px-2 text-white backdrop-blur-sm">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className={lifted && playing !== index ? 'animate-pulse' : ''}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className={meant[index] === '1' && !playing.has(index) ? 'animate-pulse' : ''}>
                 <path d="M7 4.5v15l13-7.5z" />
               </svg>
               <span
                 className="relative h-[2px] overflow-hidden bg-white/30"
                 style={{
-                  width: playing === index ? 40 : 0,
-                  marginLeft: playing === index ? 8 : 0,
+                  width: playing.has(index) ? 40 : 0,
+                  marginLeft: playing.has(index) ? 8 : 0,
                   transition: still ? 'none' : `width 0.35s ${EASE}, margin 0.35s ${EASE}`,
                 }}
               >

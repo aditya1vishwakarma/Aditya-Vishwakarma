@@ -5,7 +5,7 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 ## One page
 
 - Every address except the museum's (`/#/mindmuseum`) renders the one page, `components/Home/HomeHero.tsx`. The address says what the pane shows. The table of addresses is `components/Home/routes.tsx`.
-- Old addresses keep working: `/#/works/…` and `/#/blog/…` open that piece, and `/#/works` and `/#/blog` open the lists. An address the site doesn't have goes home.
+- Old addresses keep working: `/#/works/…` and `/#/blog/…` open that piece, and `/#/works` and `/#/blog` open the lists. A piece that's been renamed keeps its old address too (`MOVED` in `routes.tsx`). An address the site doesn't have goes home.
 - Links within the site are hash links (`#/works/placemarks`). The page routes them itself, so the pane's Back and the browser's back button agree.
 - To add a project or a post:
   1. Write its page under `pages/works` or `pages/blog`, using `WritingLayout` and `Prose`.
@@ -70,10 +70,14 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 - **Edge to edge:** the page is drawn under a phone's status bar, notch and home bar (`viewport-fit=cover` in `index.html`), so the scene fills the whole screen.
   - Everything placed on the margins is placed inside the safe area: the nav, the controls, the pane and the type, each on its margin plus the inset on that side.
   - Script reads the insets with `useSafeArea` (`components/Home/safeArea.ts`); CSS uses `env(safe-area-inset-*)`. Both are zero on a screen without them.
-  - **In Safari 26 (iPhone and iPad)** the strips under the status bar and behind the toolbar are painted by Safari, not the page. It paints each solid, in the plain colour of the full-width pinned element at that edge, or else the page's background. It ignores `theme-color`. Only a page that has scrolled shows its own pixels under them, so the fixed scene can't reach behind the clock or the toolbar in a Safari tab, and the strips can't be made clear.
-    - So the page lays a strip of its own along each edge, as deep as the safe area there, in the scene's colour where Safari's strip meets it: the sky at the top, the grass at the foot (`EDGES` in `HomeHero.tsx`). On a touch screen with no inset at the top (an iPad), the top one is a pixel, so Safari still has it to read.
-    - Safari reads a strip's colour as it appears, not when it changes. So the strips are made afresh (new keys) when the look turns over (dark mode is evening), and Safari's strips turn with them.
-    - Behind them, the same sky: the scene's container has it as a plain colour under its gradient, and the page's `html` and `body` take it while the home page is up.
+  - **In Safari 26 and 27 (iPhone and iPad)** the strips under the status bar and behind the toolbar are painted by Safari, not the page. It paints each solid, in the plain colour of the full-width pinned element at that edge, or else the page's background. It ignores `theme-color`. Only a page that has scrolled shows its own pixels under them, so the fixed scene can't reach behind the clock or the toolbar in a Safari tab, and the strips can't be made clear.
+    - So the page lays a strip of its own along each edge, in the colour of what Safari's strip meets there, read off the page on a phone (`EDGES` in `HomeHero.tsx`):
+      - **Home and the lists:** the scene. Sky at the top, `#69B9EC` by day and `#1C284E` by night; grass at the foot, `#9AC060` and `#49693A`.
+      - **A piece open to read:** its glass, which fills the screen inside the safe area, edge to edge. The same for every piece (`WritingLayout`): `#FAF9F8` at the top and `#F1F5EA` at the foot by day, where the grass shows faintly through; `#2C3239` and `#2D3537` by night. What's read passes under them as it scrolls, but at rest every piece's top edge is this glass.
+    - The top strip is as deep as the safe area there; on a touch screen with no inset at the top (an iPad), it's a pixel, so Safari still has it to read.
+    - The foot strip is as deep as the safe area there too, but with Safari's toolbar up on a phone there's no inset at the foot: the page ends at the toolbar. So on a touch screen it's never less than 6px on the screen, and runs 8px on past the foot, under the toolbar. Without it, Safari read the scene's own sky there and painted the toolbar blue under the grass.
+    - Safari reads a strip's colour as it appears, not when it changes. So the strips are made afresh (keyed by their colours) when the look turns over (dark mode is evening) or a piece opens or closes, and Safari's strips turn with them.
+    - Behind them, the top strip's colour: the scene's container has it as a plain colour under its gradient, and the page's `html` and `body` take it.
     - They sit over the panes (z-index 45), so those never become what Safari reads. Anything that should own the strips, like a lightbox, goes above them.
 
 ## Breakpoints
@@ -83,11 +87,11 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 - **The name and title** arrange by width alone.
   - From 740px wide, they always share one baseline on the bottom margin: the name at the left, the title at the right. A phone held sideways does this too.
   - Where they'd run into each other (an iPad, a smaller window), both are set smaller, in proportion, until they fit with 48px between. The title goes no smaller than 13px, and past that only the name shrinks (`--fit`, worked out in `HeroText` in `HomeHero.tsx`).
-  - Below 740px, the title stands above the name, flush left.
+  - Below 740px, the title stands above the name, flush left, and the name runs from the left margin to the right one: 15vw would carry Switzer's *Vishwakarma* past the right margin (to 6px from the edge at 420px wide), so it's set back to fit the room between the margins (`--fit` again).
   - Whenever the title is under 24px, it gets the deeper haze and tighter shadow that small text needs.
 - **A piece splits in two** from 1024px wide and 500px tall (an iPad on its side and every desktop), Tailwind's `split:` variant (`index.css`) and `SPLIT_QUERY` (`constants.ts`): keep the two together. Narrower, it's stacked. Within either, writing goes by width, Tailwind's `md:` (740px and up).
 - **Type scales with the screen** rather than jumping at breakpoints:
-  - the name: a tenth of the width, never more than a quarter of the height, then smaller if it must be to fit beside the title
+  - the name: a tenth of the width, never more than a quarter of the height, then smaller if it must be to fit beside the title; on the phone layout, the width between the margins, never more than a fifth of the height
   - the hero title: by the screen's shorter side, 15–24px (as small as 13px to fit beside the name); on the phone layout 13–17px
   - list names and article titles: `clamp()` between a phone size and a desktop size
 - **Phone lists keep to the least it takes to choose:**
@@ -168,7 +172,7 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 - **On a phone** the links fold into a menu under a button reading *Menu*, in the top right on every screen; with a pane open, the small name sits beside it, to go home. The button is 72 × 40 in 3px of glass, and reads *Close* while the menu is open, in the same place.
   - **Opened,** the menu has a section pane's top, 12px below the nav (`navGap`), its right edge, 14px in, and its corners, 30px smoothed 100% (`Squircle`, its shadow outside the cut), so over an open pane it lies on the pane's top right exactly.
   - **Its width:** on a phone held upright (under 480px wide) it's the pane's, 14px in on both sides. On anything wider (a phone on its side, a narrow window) it keeps to 360px, a menu's width rather than a pane's, so over a pane its left edge and foot both stand clear on the pane and it reads as a layer of its own. It's only as tall as its rows. The scene dims behind (14%). A tap anywhere else, or Escape, closes it.
-  - Each link is a row across the glass's whole width, 56px tall, its name in Newsreader at 28px, centred. A tap anywhere on the glass lands on a row. The rows are smoothed 100% too, at the glass's 30px less its 8px of padding, as far as a 56px row allows (`squirclePath` holds full smoothing to 14px there). The open section's row sits on the white pill, cut to the row.
+  - Each link is a row across the glass's whole width, 56px tall, its name in Switzer, medium, at 24px (as tall as Newsreader was at 28px), tracked in 0.01em, centred. A tap anywhere on the glass lands on a row. The rows are smoothed 100% too, at the glass's 30px less its 8px of padding, as far as a 56px row allows (`squirclePath` holds full smoothing to 14px there). The open section's row sits on the white pill, cut to the row.
   - A spine down by the title, on a side the visitor chose, was tried and taken out: on a phone it didn't work.
 
 ## Work
@@ -295,6 +299,7 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
   - **Beside the text** (`beside="left"` or `"right"`, on a gallery or an `Img`): set to one side at 42% of the words' width, the paragraphs after it wrapping round it, as a magazine's do. Best for one or two tall pictures, a column of their own. On a phone it's between paragraphs as ever; a section heading (`H2`) starts below it; and the words' column holds it, so it never runs into the pieces either side.
   - **Pointed at, or tabbed to,** a tile lifts over its neighbours, 1.3×, or less where it would reach past the gallery by more than 16px, growing from the side that keeps it in; a shadow comes up under it and the others dim to 60%. Transform and opacity only. The cursor stays the arrow: the lift is the cue, no magnifier.
   - **A video plays, muted, while it's lifted,** and pauses where it was when let go. Its mark in the lower left is a play sign, beating while it's lifted and still loading; playing, a line runs out beside it, filling as it plays. With a mouse or trackpad the video loads once the gallery's in view, so it starts as soon as it's pointed at; its first frame shows at rest, Safari too.
+  - **With `autoplay`** (Spatial Album Art's, Placemarks'), its videos all play by themselves, muted, each on a loop, while it's on screen and the page is in front, and are loaded once it's in view. A tile pointed at lifts as ever and goes on playing. Nothing in the grid plays while the viewer's open, and with reduced motion on they wait to be pointed at.
   - **Its caption follows the pointer:** a solid label, charcoal by day and cream by night, 18px below and right of it, gliding after it on a spring; left of it near the gallery's right, above it near the screen's foot. Only for a tile with a caption of its own: its number (`02 / 05`) over the caption. A tile without one just lifts, with nothing by the pointer. Tabbed to, it sits in the tile's lower left corner. The gallery's own caption is a line under it. A screen reader hears each tile's number and caption.
   - **Chosen** (a click, a tap, Enter), a tile opens in the viewer over the whole pane: whole, with its number and caption; arrows, ←/→ and a swipe step through, Escape or the backdrop put it away. Its keys take precedence over the pane's: Escape closes the picture first. On a touch screen, with nothing to point, a tap opens the viewer straight away.
   - **The first time it scrolls into view,** its tiles come in one after another, 60ms apart, rising 18px as they fade up. Not with reduced motion.

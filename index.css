@@ -148,6 +148,13 @@
         margin-right: calc(var(--text-left) + var(--text) + var(--room-right) - 100cqi);
     }
 
+    /* A quarter wider than the words (an eighth out each side), or as far as the margins allow, whichever is less. */
+    .bleed-wider {
+        --extra: max(0px, min(var(--text) * 0.125, var(--text-left) - var(--gutter), 100cqi - var(--text-left) - var(--text) - var(--room-right)));
+        margin-left: calc(-1 * var(--extra));
+        margin-right: calc(-1 * var(--extra));
+    }
+
     /* Pictures are never wider than their room, and centred in it. As a default only (no weight of its own), so a
        picture's own classes — a gallery tile's, filling it — always win. */
     :where(.writing-flow img) {

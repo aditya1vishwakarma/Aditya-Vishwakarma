@@ -288,6 +288,15 @@ const EXPO_OUT = [0.16, 1, 0.3, 1];
 const SLIDE = { come: 0.15, leave: 0.26, gap: 0.1 };
 
 /**
+ * How a sliding card's parts are pulled across: the lead (a piece's title, or a photo) first, on a lively spring;
+ * the rest a beat behind on a softer one. In from `from` px, out by `out`.
+ */
+export const PULL = {
+  title: { from: 120, out: 80, lag: 0, spring: { visualDuration: 0.5, bounce: 0.32 }, fade: 0.18, leave: 0.18, leaveLag: 0 },
+  rest: { from: 72, out: 40, lag: 0.09, spring: { visualDuration: 0.62, bounce: 0.18 }, fade: 0.28, leave: 0.22, leaveLag: 0.05 },
+};
+
+/**
  * For a piece whose card slides: the way its parts come in from — the right (1) or the left (-1), or 0 for no slide
  * (reduced motion, or not a piece) — and the wait before they start; and, as it goes, the way the next piece is
  * coming from, so its parts go out the other way (0 if what's next isn't a piece: then they just go with the card).
@@ -372,13 +381,17 @@ const Notecard: React.FC<{ delay: number; turns: boolean; fade?: boolean; slide?
         },
         gone: (way?: 1 | -1) => {
           const across = slides && !!way;
+          // A list making way for a piece or a photo sliding in: it goes out the other way rather than tipping, so the
+          // whole move reads as one, sideways.
+          const aside = tips && !!way;
           return {
             opacity: 0,
             // From flat, not from no transform: framer would make "none" a transform of zeroes, and scale the card from nothing.
-            ...(tips && { transform: [FLAT, turned(-10, 0.97)] }),
+            ...(tips && !aside && { transform: [FLAT, turned(-10, 0.97)] }),
+            ...(aside && { transform: ['translateX(0px)', `translateX(${-way * PULL.title.out}px)`] }),
             transition: {
-              opacity: { duration: fade ? 0.16 : across ? SLIDE.leave : LEAVE * 0.9, ease: across ? [0.7, 0, 1, 1] : 'easeIn' },
-              transform: { duration: LEAVE, ease: 'easeIn' },
+              opacity: { duration: fade ? 0.16 : across || aside ? SLIDE.leave : LEAVE * 0.9, ease: across || aside ? [0.7, 0, 1, 1] : 'easeIn' },
+              transform: aside ? { duration: SLIDE.leave, ease: [0.4, 0, 1, 1] } : { duration: LEAVE, ease: 'easeIn' },
             },
           };
         },

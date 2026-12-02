@@ -9,12 +9,15 @@ const Placemarks = () => {
     <WritingLayout
       title="Place&shy;marks"
       category="iOS Development"
-      date="June 2026"
+      date="Mid/Late 2026"
       readTime="5 min read"
     >
-      {/* What I built, first: the app's screens, in the box a working prototype gets. */}
+      {/* What I built, first: the app's screens, in the box a working prototype gets. The recording's H.264, 828 × 1798
+          at 30fps, no sound, index up front (devtools/web-video.swift); `ratio` gives its shape before it loads.
+          `autoplay` plays it on a loop while it's on screen. */}
       <MediaGallery
         lead
+        autoplay
         items={[
           {
             type: 'image',
@@ -30,7 +33,8 @@ const Placemarks = () => {
           },
           {
             type: 'video',
-            src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/Suggestions%20%26%20Tagging.mp4',
+            src: 'https://images.adityavishwakarma.com/projectvideos/Placemarks/placemarks-suggestions-tagging.mp4',
+            ratio: 828 / 1798,
             alt: 'How tagging photos looks like. Photos are processed fully on-device!',
             caption: 'How tagging photos looks like. Photos are processed fully on-device!',
           },
@@ -39,7 +43,7 @@ const Placemarks = () => {
 
       <Section className="mb-4">
         <Lead>
-          Placemarks (formerly Architextures) is an app for organizing the buildings and spaces that inspire you. (Coming to TestFlight Mid-November)
+          Placemarks (formerly Architextures) is an app for organizing the buildings and spaces that inspire you. (Coming to TestFlight in December))
         </Lead>
       </Section>
 
@@ -49,7 +53,7 @@ const Placemarks = () => {
           The idea is simple. Take a photo of a building, write about what caught your eye, and the app suggests tags for its style, elements, and vibe; accept, reject, or add your own. Over time it becomes a visual journal of what you notice in the world around you!
         </P>
         <P>
-          Placemarks is deliberately not a mood board. Pinterest is for collecting what other people made; the point with this app is to curate what <em>you</em> stood in front of. This distinction is what shaped the user experience. The app opens to a grid of photos you've added to it, and a persistent "+" button that opens the camera. Just in case though, can also import from your camera roll. This means that your library is most likely to be something you saw and chose to keep, not something you scrolled past and maybe saved. Much more intentional.
+          Placemarks is specifically not a mood boardm, but once you get enough photos, it is a reflection of your architectural interests. Pinterest is for collecting what other people made; the point with this app is to curate what <em>you</em> stood in front of. This distinction is what shaped the user experience. The app opens to a grid of photos you've added to it, and a persistent "+" button that opens the camera. Just in case though, can also import from your camera roll. This means that your library is most likely to be something you saw and chose to keep, not something you scrolled past and maybe saved. Much more intentional.
         </P>
 
         <H3>I went in with three goals in mind:</H3>
@@ -68,15 +72,14 @@ const Placemarks = () => {
           At a quick glance, here's how the app achieves these goals:
         </P>
         <List type="numbered">
-          <ListItem><Bold>On device —</Bold> Every suggestion is generated locally, no round trip to a cloud model or an image search. That buys speed and privacy at the cost of raw model power. This is a trade worth making for something you reach for in the moment.</ListItem>
-          <ListItem><Bold>"Vibe" is accounted for —</Bold> Tags aren't limited to technical terms, and a separate but prominent section for "Vibe" is placed in tag selection. The description box also helps the user expand upon that.</ListItem>
-          <ListItem><Bold>A grid where the UI stays out of the way —</Bold> The home screen is a scrollable, filterable wall of photographs. Images are the primary content to be consumed.</ListItem>
+          <ListItem><Bold>On device —</Bold> Every suggestion is generated locally, no computation on a cloud model. That buys speed and privacy at the cost of raw model power. For an app that's intended to be used out in the world, I think it's a worthwhile tradeoff.</ListItem>
+          <ListItem><Bold>"Vibe" is accounted for —</Bold> Tags aren't limited to technical terms, and a separate but prominent section for "Vibe" is placed in tag selection. The description box also helps the user expand upon what they found interesting about a specific building.</ListItem>
         </List>
       </Section>
 
       <Section>
         <P>
-          On-device is expectedly, the largest challenge for this app. The app will eventually run 3 sequential frameworks to surface tags: Vision, CreateML, and Foundation Models.
+          On-device is expectedly, the largest challenge for this app. <Bold> There are very few image models out there that can classify more than 20 architectural styles. </Bold> There are a whole lot more architectural styles in the world than that, so I have to train models myself w/ images I scrape. The app will eventually run 3 sequential frameworks to surface tags: Vision, CreateML, and Foundation Models.
         </P>
         <P>
           Vision returns ~1,300 identifiers with confidence scores for any image, and most describe the natural world. For a photo of a building, it works extremely fast; unfortunately still says almost nothing useful in my use about architecture other than "Skyscraper" or "Window". Vision knows the world in general. It does not know architecture in particular. But it's a decent, high level tag.
@@ -113,14 +116,14 @@ const Placemarks = () => {
         <Img
           src="https://images.adityavishwakarma.com/projectvideos/data%20flow.jpg"
           alt="Workflow diagram showing how data flows through the user workflow"
-          bleed="full"
+          bleed="wider"
           caption="How a photo flows through the app and gets tagged."
         />
         <Divider />
         <Img
           src="https://images.adityavishwakarma.com/projectvideos/tag%20flow.jpg"
           alt="High level data model"
-          bleed="full"
+          bleed="wider"
           caption="High-level diagram of how data is grouped and stored."
         />
 

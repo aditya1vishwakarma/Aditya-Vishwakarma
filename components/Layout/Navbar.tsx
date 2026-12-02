@@ -75,9 +75,12 @@ export const navMenuWidth = MENU_WORD + 6;
 const MENU_CORNER = 30;
 const MENU_PAD = 8;
 
-/** A link in a phone's menu: its name in Newsreader, centred in a row as wide as the glass and 56px tall, its corners the glass's less the padding. */
+/**
+ * A link in a phone's menu: its name in Switzer, medium as the home page's name is, centred in a row as wide as the
+ * glass and 56px tall, its corners the glass's less the padding.
+ */
 const MENU_LINK =
-  'relative flex h-14 w-full items-center justify-center font-serif text-[28px] leading-none tracking-[-0.01em] text-charcoal/85 ' +
+  'relative flex h-14 w-full items-center justify-center font-switzer font-medium text-[24px] leading-none tracking-[-0.01em] text-charcoal/85 ' +
   'transition-colors duration-300 dark:text-paper hover:bg-wash/30 hover:text-charcoal focus-visible:bg-wash/30 focus-visible:text-charcoal ' +
   'focus-visible:outline-none active:bg-wash/40 aria-[current=true]:text-ink aria-[current=true]:hover:bg-transparent dark:aria-[current=true]:text-ink';
 

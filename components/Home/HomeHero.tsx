@@ -83,18 +83,28 @@ const MEADOW = 'linear-gradient(180deg, #4FADE8 0%, #73BDEC 30%, #A6D4EE 49%, #A
 const EVENING_MEADOW = 'linear-gradient(180deg, #1B264C 0%, #2A3F67 30%, #3D5A7B 49%, #425750 52%, #496545 60%, #4A693A 100%)';
 
 /**
- * In Safari on iOS 26 the strips behind the status bar and the toolbar are Safari's own, painted solid in the plain
- * colour of the full-width pinned element at that edge; a gradient, like the meadow's, it samples once and keeps,
- * so it can't follow the light. So the page lays one of its own along each edge, as deep as the safe area there, in
- * the scene's colour where Safari's strip meets it: its sky at the top, its grass at the foot, by day or evening.
- * Safari reads a strip's colour as it appears, not as it changes, so each is made afresh when the look turns over.
- * Over the panes too, which would otherwise be what Safari reads. Where there are no insets they're nothing, but
- * for a pixel at the top of a touch screen (an iPad's), for Safari to read there (`.hero-edge-top`). The scene's
- * own plain colour under its gradient, and the page's behind it, are the same sky, for whatever else Safari reads.
+ * In Safari on iOS 26 and 27 the strips behind the status bar and the toolbar are Safari's own, painted solid in the
+ * plain colour of the full-width pinned element at that edge; a gradient, like the meadow's, it samples once and
+ * keeps, so it can't follow the light. So the page lays one of its own along each edge (`.hero-edge-top`,
+ * `.hero-edge-foot`), in the colour of what Safari's strip meets there, read off the page on a phone where it does:
+ *
+ * - home, and a list: the scene, its sky at the top and its grass at the foot;
+ * - a piece open to read: its glass, which fills the screen inside the safe area, edge to edge — the same for every
+ *   piece (`WritingLayout`), cream by day, slate by night, the grass showing faintly through it at the foot.
+ *
+ * Safari reads a strip's colour as it appears, not as it changes, so each is made afresh as its colour changes.
+ * Over the panes too, which would otherwise be what Safari reads. The scene's own plain colour under its gradient,
+ * and the page's behind it, are the top strip's, for whatever else Safari reads.
  */
 const EDGES = {
-  day: { top: '#69B9EC', foot: '#93BC5C' },
-  evening: { top: '#1C284E', foot: '#4A6A3B' },
+  home: {
+    day: { top: '#69B9EC', foot: '#9AC060' },
+    evening: { top: '#1C284E', foot: '#49693A' },
+  },
+  piece: {
+    day: { top: '#FAF9F8', foot: '#F1F5EA' },
+    evening: { top: '#2C3239', foot: '#2D3537' },
+  },
 };
 
 /** How much a section has to show, and so how wide its pane is. */
@@ -218,7 +228,8 @@ const delay = (s: number): Delay => ({ '--delay': `${s}s` });
  * baselines, read off the type, not the bottoms of their boxes. Where they'd
  * run into each other, both are set smaller, in proportion, until they fit
  * side by side (the title no smaller than 13px; the name gives way after
- * that). On a phone the title stands above the name instead, flush left.
+ * that). On a phone the title stands above the name instead, flush left, and
+ * the name is set back to fit between the margins.
  */
 const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact: boolean; smallTitle: boolean; stage: Stage; viewport: string }> = ({
   shown,
@@ -244,7 +255,15 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
       t.style.setProperty('--fit', '1');
       let nameFit = 1;
       let titleFit = 1;
-      if (!compact) {
+      if (compact) {
+        // A phone: the name across the screen from margin to margin, its long line (Vishwakarma) ending on the right one.
+        const room = window.innerWidth - 2 * margin - safe.left - safe.right;
+        const nameWidth = n.getBoundingClientRect().width;
+        if (nameWidth > room) {
+          nameFit = room / nameWidth;
+          n.style.setProperty('--fit', String(nameFit));
+        }
+      } else {
         const room = window.innerWidth - 2 * margin - safe.left - safe.right - GUTTER - 1;
         const nameWidth = n.getBoundingClientRect().width;
         const titleWidth = t.getBoundingClientRect().width;
@@ -324,13 +343,6 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   usePaintTheme();
   // Dark mode is night in the scene: a night sky with the stars out, the land lit by the moon.
   const dusk = useTheme() === 'dark';
-  const edges = dusk ? EDGES.evening : EDGES.day;
-  // The page's own colour, behind the scene: Safari's to fall back on for its bars, and what shows past its edges.
-  useLayoutEffect(() => {
-    const roots = [document.documentElement, document.body];
-    roots.forEach((el) => (el.style.backgroundColor = edges.top));
-    return () => roots.forEach((el) => (el.style.backgroundColor = ''));
-  }, [edges.top]);
   const safe = useSafeArea();
   // The pane's and the nav's phone layout, for a screen narrow or short; the name and title's, for a narrow one.
   const compact = isCompact(width, height);
@@ -414,7 +426,15 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   const reading = route.mode === 'view' || (route.mode === 'photo' && out) || expanded;
   // A piece fills the screen, a layout of its own: going to one from the expanded view is a move, as from a list.
   const piece = route.mode === 'view';
-  const layoutOf = section ? (piece ? 'piece' : reading ? 'view' : `select:${section.id}`) : 'home';
+  // What Safari's bars meet (EDGES): a piece's glass while one's open to read, the scene otherwise.
+  const edges = EDGES[piece ? 'piece' : 'home'][dusk ? 'evening' : 'day'];
+  // The page's own colour, behind the scene: Safari's to fall back on for its bars, and what shows past its edges.
+  useLayoutEffect(() => {
+    const roots = [document.documentElement, document.body];
+    roots.forEach((el) => (el.style.backgroundColor = edges.top));
+    return () => roots.forEach((el) => (el.style.backgroundColor = ''));
+  }, [edges.top]);
+  const layoutOf =section ? (piece ? 'piece' : reading ? 'view' : `select:${section.id}`) : 'home';
 
   // The nav and the controls come on after the title and the tree, or at once with a pane open, which needs them.
   const [chromeIn, setChromeIn] = useState(false);
@@ -616,7 +636,9 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
             key: `view:${route.path}${out ? ':out' : ''}`,
             look: inPlace ? 'select' : 'view',
             back: true,
-            fade: true,
+            // Opened from the list, it slides in from the right, as a piece does; stepped to from the photo before
+            // (an arrow, a swipe, a key), it's a quick fade, for looking through them fast.
+            ...((location.state as { photoStep?: number } | null)?.photoStep ? { fade: true } : { slide: 1 as const }),
             expandable: !compact && section.expandable,
             node: <PhotoPiece index={route.index} />,
           }
@@ -674,9 +696,9 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
           </LoadGuard>
         </div>
       </div>
-      {/* What Safari paints behind the status bar and the toolbar (EDGES): made afresh, by their keys, as the look turns. */}
-      <div key={`top:${dusk}`} aria-hidden="true" className="hero-edge-top fixed inset-x-0 top-0 z-[45]" style={{ background: edges.top }} />
-      <div key={`foot:${dusk}`} aria-hidden="true" className="fixed inset-x-0 bottom-0 z-[45]" style={{ height: 'env(safe-area-inset-bottom)', background: edges.foot }} />
+      {/* What Safari paints behind the status bar and the toolbar (EDGES): made afresh, by their keys, as their colours change. */}
+      <div key={`top:${edges.top}`} aria-hidden="true" className="hero-edge-top fixed inset-x-0 top-0 z-[45]" style={{ background: edges.top }} />
+      <div key={`foot:${edges.foot}`} aria-hidden="true" className="hero-edge-foot fixed inset-x-0 z-[45]" style={{ background: edges.foot }} />
 
       {overlay && (
         <>

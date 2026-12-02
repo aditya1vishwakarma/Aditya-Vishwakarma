@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { motion as motionComponent, useIsPresent } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { HEAD_TOP, PANE_PAD, usePaneActions, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
+import { HEAD_TOP, PANE_PAD, PULL, usePaneActions, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
 import { pieceAt, usePiecePath, type PieceLink } from './pieces';
 import { useFitTitle } from './useFitTitle';
 import { PLAN_ROOM } from './FloorPlan';
@@ -45,14 +45,10 @@ const motion = motionComponent as any;
 
 /**
  * From piece to piece, the title's pulled across first, as if by a hand, on a lively spring; the rest of the piece
- * follows a beat behind on a softer one, as if on a string. Going, the title's pulled away first, the rest after it.
- * The column's furniture — its grey, Back and Home, its rule — stays put, the same from one piece to the next, and
- * the column's edges mask what crosses them.
+ * follows a beat behind on a softer one, as if on a string (`PULL`, shared with a photo opening). Going, the title's
+ * pulled away first, the rest after it. The column's furniture — its grey, Back and Home, its rule — stays put, the
+ * same from one piece to the next, and the column's edges mask what crosses them.
  */
-const PULL = {
-  title: { from: 120, out: 80, lag: 0, spring: { visualDuration: 0.5, bounce: 0.32 }, fade: 0.18, leave: 0.18, leaveLag: 0 },
-  rest: { from: 72, out: 40, lag: 0.09, spring: { visualDuration: 0.62, bounce: 0.18 }, fade: 0.28, leave: 0.22, leaveLag: 0.05 },
-};
 
 /**
  * A part's motion: in from `way`, after `wait`; out the other way from `next`; none where there's no slide that way,

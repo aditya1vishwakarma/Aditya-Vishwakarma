@@ -4,7 +4,7 @@ import OptimizedImage from '../UI/OptimizedImage';
 
 // ─── Shared Types ────────────────────────────────────────────────
 
-type Bleed = 'wide' | 'full';
+type Bleed = 'wide' | 'wider' | 'full';
 
 interface ProseBaseProps {
   children?: React.ReactNode;
@@ -22,7 +22,8 @@ interface BleedableProps extends ProseBaseProps {
 // it's still taken, so older pages read the same. Worked out against
 // the column (`.writing-flow` in index.css), at any depth.
 
-const bleedClass = (bleed?: Bleed): string => (bleed === 'full' ? 'bleed-full' : '');
+// 'wider' runs a quarter past the words, no further.
+const bleedClass = (bleed?: Bleed): string => (bleed === 'full' ? 'bleed-full' : bleed === 'wider' ? 'bleed-wider' : '');
 
 // ─── Typography ──────────────────────────────────────────────────
 

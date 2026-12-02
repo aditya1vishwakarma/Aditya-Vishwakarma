@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useIsPresent } from 'framer-motion';
+import { motion as motionComponent, useIsPresent } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Github, Instagram, Linkedin, Mail, Twitter } from 'lucide-react';
 import { BLOG_POSTS, PHOTOS, PROJECTS, SOCIAL_LINKS } from '../../constants';
 import type { Project } from '../../types';
 import Squircle from '../UI/Squircle';
-import { PANE_PAD, PANE_TITLE, usePaneHeld, usePaneLook, usePaneRadius, usePaneSettled, usePaneTitle } from './SectionPane';
+import { PANE_PAD, PANE_TITLE, PULL, usePaneHeld, usePaneLook, usePaneRadius, usePaneSettled, usePaneTitle, usePieceMotion } from './SectionPane';
 import { photoPath } from './routes';
 import { usePhotoGestures } from './photoGestures';
 import { useRoomy, useTouch } from './touch';
+
+const motion = motionComponent as any;
 
 const { useNavigate } = ReactRouterDOM as any;
 
@@ -172,7 +174,10 @@ const inTurn = (go: () => void) => {
   };
 };
 
-/** Pictures fetched and decoded ahead, kept here so the browser holds on to them until they're shown. */
+/**
+ * Pictures in hand: fetched and decoded ahead (`preloadHeld`), or already shown once this visit. Kept here so the
+ * browser holds on to them, and drawn at once when a pane opens again: no wait, and no fade, as if loading afresh.
+ */
 const heldImages = new Map<string, HTMLImageElement>();
 
 /**
@@ -187,20 +192,27 @@ const heldImages = new Map<string, HTMLImageElement>();
  * already in hand when it's drawn is shown as soon as it's decoded, load
  * event or no.
  */
-const PaneImage: React.FC<{ src: string; grow: string; alt?: string; ahead?: boolean; onError?: React.ReactEventHandler<HTMLImageElement> }> = ({ src, grow, alt = '', ahead, onError }) => {
+const PaneImage: React.FC<{ src: string; grow: string; alt?: string; onError?: React.ReactEventHandler<HTMLImageElement> }> = ({ src, grow, alt = '', onError }) => {
   const settled = usePaneSettled();
-  // Already fetched and decoded (`preloadHeld`): it comes in with its card, with no wait and no fade of its own.
-  const [held] = useState(() => !!ahead && heldImages.has(src));
+  // Already in hand (fetched and decoded ahead, or shown before): it comes in with its card, with no wait and no fade.
+  const [held] = useState(() => heldImages.has(src));
   const [turn, setTurn] = useState(false);
   const [shown, setShown] = useState(false);
   useEffect(() => (settled ? inTurn(() => setTurn(true)) : undefined), [settled]);
-  const ready = useCallback((img: HTMLImageElement) => {
-    // Not decoded after all (it's been given another picture to fall back on, say): shown if it's there to show.
-    img.decode().then(
-      () => setShown(true),
-      () => img.complete && img.naturalWidth > 0 && setShown(true),
-    );
-  }, []);
+  const ready = useCallback(
+    (img: HTMLImageElement) => {
+      // Not decoded after all (it's been given another picture to fall back on, say): shown if it's there to show.
+      img.decode().then(
+        () => {
+          setShown(true);
+          // Held from now on, so coming back to this pane later draws it at once
+          if (!heldImages.has(src)) preloadHeld(src);
+        },
+        () => img.complete && img.naturalWidth > 0 && setShown(true),
+      );
+    },
+    [src],
+  );
   const inHand = useCallback(
     (img: HTMLImageElement | null) => {
       if (img?.complete && img.naturalWidth) ready(img);
@@ -233,7 +245,7 @@ const preload = (src: string) => {
   return img;
 };
 
-/** As `preload`, and noted once it's decoded, for a `PaneImage` marked `ahead` to come in with its card. */
+/** As `preload`, and noted once it's decoded, so a `PaneImage` showing it comes in with its card. */
 const preloadHeld = (src: string) => {
   const img = preload(src);
   img.decode?.().then(() => heldImages.set(src, img), () => {});
@@ -598,7 +610,7 @@ export const PhotosSection: React.FC = () => {
                 className="absolute inset-0 rounded-[12px] opacity-0 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45)] transition-opacity duration-[240ms] ease-[cubic-bezier(0.33,0,0.2,1)] group-hover:opacity-100 group-focus-visible:opacity-100"
               />
               <Squircle radius={12} smoothing={1} className="absolute inset-0 bg-charcoal/5">
-                <PaneImage src={photo.preview} ahead onError={fallBackToFull(photo.full)} grow="" />
+                <PaneImage src={photo.preview} onError={fallBackToFull(photo.full)} grow="" />
               </Squircle>
             </a>
           </li>
@@ -622,6 +634,9 @@ const PHOTO_BLEED = 8;
  * double tap zooms in (`photoGestures.ts`). The arrows are still there for
  * a screen reader.
  */
+/** Full-size photos already shown this visit: coming back to one, it's drawn as soon as the pane rests, with no fade. */
+const shownPhotos = new Set<string>();
+
 export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
@@ -632,10 +647,20 @@ export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
   const current = useIsPresent();
   const named = usePaneTitle();
   const touch = useTouch();
-  const [shown, setShown] = useState(false);
+  // Seen before this visit: drawn straight away, without waiting for the pane to rest or fading up
+  const [seen] = useState(() => shownPhotos.has(PHOTOS[index].full));
+  const [shown, setShown] = useState(seen);
   const count = PHOTOS.length;
-  // Each step along stands in for the last, so Back still goes straight to the grid.
-  const move = useCallback((by: number) => navigate(photoPath((index + by + count) % count), { replace: true }), [index, count, navigate]);
+  // Each step along stands in for the last, so Back still goes straight to the grid. Marked as a step, so the next
+  // photo fades in rather than sliding as one opened from the list does.
+  const move = useCallback(
+    (by: number) => navigate(photoPath((index + by + count) % count), { replace: true, state: { photoStep: by } }),
+    [index, count, navigate],
+  );
+  // Opened from the list, it's pulled in from the right as a piece's title is (`usePieceMotion`), once it's there to
+  // show, so one still loading never slides in empty. Stepped to, there's no way, and it just fades.
+  const { way, wait } = usePieceMotion();
+  const pull = PULL.title;
   // Only the photo on show answers a touch, not the one going.
   usePhotoGestures(touch && current, stage, photo, move);
 
@@ -673,18 +698,33 @@ export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
         }
         style={touch ? { marginInline: `calc(${PHOTO_BLEED}px - ${PANE_PAD.sides})` } : undefined}
       >
-        {settled && (
-          <img
-            ref={photo}
-            src={PHOTOS[index].full}
-            alt={`Photo ${index + 1} of ${count}`}
-            decoding="async"
-            draggable={false}
-            onLoad={() => setShown(true)}
-            className={`max-h-full max-w-full rounded-[14px] object-contain shadow-[0_22px_44px_-20px_rgba(0,0,0,0.45)] ${shown ? 'opacity-100' : 'opacity-0'}`}
-            style={{ transition: 'opacity 0.45s ease' }}
-          />
-        )}
+        {/* The photo moves on this, not itself: a pinch or a pan moves the photo (`photoGestures.ts`). */}
+        <motion.div
+          className="flex h-full w-full items-center justify-center"
+          initial={way ? { x: way * pull.from, opacity: 0 } : false}
+          animate={way ? { x: shown ? 0 : way * pull.from, opacity: shown ? 1 : 0 } : undefined}
+          transition={{
+            x: { type: 'spring', ...pull.spring, delay: seen ? wait : 0 },
+            opacity: { duration: pull.fade, delay: seen ? wait : 0, ease: 'easeOut' },
+          }}
+        >
+          {(settled || seen) && (
+            <img
+              ref={photo}
+              src={PHOTOS[index].full}
+              alt={`Photo ${index + 1} of ${count}`}
+              decoding="async"
+              draggable={false}
+              onLoad={() => {
+                setShown(true);
+                shownPhotos.add(PHOTOS[index].full);
+              }}
+              // Sliding in, its holder fades it; stepped to, it fades itself
+              className={`max-h-full max-w-full rounded-[14px] object-contain shadow-[0_22px_44px_-20px_rgba(0,0,0,0.45)] ${shown || way ? 'opacity-100' : 'opacity-0'}`}
+              style={{ transition: 'opacity 0.45s ease' }}
+            />
+          )}
+        </motion.div>
         <button type="button" aria-label="Previous photo" onClick={() => move(-1)} className={touch ? 'sr-only' : `${STEP_BUTTON} absolute left-0 top-1/2 -translate-y-1/2`}>
           <ChevronLeft size={24} strokeWidth={1.5} />
         </button>
@@ -878,7 +918,7 @@ export const AboutSection: React.FC = () => {
               wrapperClassName="absolute inset-0"
               className="h-full w-full bg-charcoal/5"
             >
-              <PaneImage src={PORTRAIT.preview} alt="Aditya Vishwakarma" ahead onError={fallBackToFull(PORTRAIT.full)} grow="" />
+              <PaneImage src={PORTRAIT.preview} alt="Aditya Vishwakarma" onError={fallBackToFull(PORTRAIT.full)} grow="" />
             </Squircle>
           </div>
         )}

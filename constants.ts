@@ -41,8 +41,8 @@ export const PROJECTS: Project[] = [
     category: 'iOS Development',
     description: 'An iOS app that photographs, classifies, and curates architecture using native platform frameworks.',
     fullDescription: 'Placemarks is my in-development iOS app that allows you to curate the architecture you see around you. Just take a photo of a building you like and the app will suggest tags related to the photo. The result is an extremely personal mood board that stays on your phone. It uses Apple\'s native Vision, SwiftData, AVFoundation, and MapKit frameworks.',
-    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/placemarks.jpg',
-    date: 'Summer 2026',
+    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/placemarks.avif',
+    date: '2026',
     role: 'PM/ Developer',
     tools: ['Xcode 27', 'Figma', 'Claude Code'],
     path: '/works/placemarks',
@@ -51,7 +51,7 @@ export const PROJECTS: Project[] = [
   {
     id: '1',
     title: 'Keep This Vibe, DJ X',
-    category: 'Product Case Study',
+    category: 'Product Prototype',
     description: 'Idea to Prototype to PRD for a feature that helps DJ X keep the vibe going for long listening sessions.',
     fullDescription: 'The DJX Project focuses on analyzing 8.7 million songs to validate a simple feature for Spotify\'s AI DJ. How I used the full PM cycle to take a personal frustration, stress-test it with data, and prototype a solution.',
     imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/djx.jpg',
@@ -73,6 +73,18 @@ export const PROJECTS: Project[] = [
     path: '/works#unselected-works',
     isRedirect: true
   },
+  {
+    id: '5',
+    title: 'Scrapbooks in Photos',
+    category: 'Product Protype',
+    description: 'A more personal way to view and remember memories in a Shared Albums in iOS\'s native Photos app.',
+    fullDescription: 'A more personal way to view content in a Shared Albums in Photos. Photos are curated into a scrapbook that the user can view and edit.',
+    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/photosscrapbook.avif',
+    date: 'August 2026',
+    role: 'Product Manager',
+    path: '/works/photo-captions',
+    isSelected: true
+  },
   // Sits after the first three so it stays out of the home carousel.
   {
     id: '6',
@@ -80,7 +92,7 @@ export const PROJECTS: Project[] = [
     category: 'Self-Hosting',
     description: 'Running small, personal apps on my own NAS with TrueNAS, Pi-Hole, and Tailscale instead of the cloud.',
     fullDescription: 'Why I host light, personal apps on my own TrueNAS server, and how Pi-Hole DNS and Tailscale let me reach them from anywhere.',
-    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/LocallyHosted.avif',
+    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/locally%20hosted%20apps.avif',
     date: 'October 2026',
     role: 'Myself',
     path: '/works/locally-hosted-apps',
@@ -89,35 +101,24 @@ export const PROJECTS: Project[] = [
   {
     id: '4',
     title: 'Spatial Album Art',
-    category: 'Product Manager',
+    category: 'Product Prototype',
     description: 'An attempt to bring a fully immersive artwork experience to Apple Music.',
     fullDescription: 'A rough idea to bring a fully immersive artwork experience to all albums.',
     imageUrl: '',
-    date: 'April 2026',
+    date: 'May 2026',
     role: 'Product Manager',
-    path: '/works/SpacialMusic'
+    path: '/works/SpatialMusic'
   },
   {
     id: '5',
     title: 'Apple Music Desktop Redesign',
-    category: 'Learning: Design',
+    category: 'Product Design Case Study',
     description: 'An attempt to re-make components and un-antiquate the Apple Music Desktop app in 2025.',
     fullDescription: 'A project that attempts to re-make components and un-antiquate the Apple Music Desktop app in 2025.',
     imageUrl: '',
     date: 'March/April 2025',
     role: 'Product Designer',
     path: '/works/AMDesktopRed'
-  },
-  {
-    id: '5',
-    title: 'Shared Memories & Captions',
-    category: 'Product Manager',
-    description: 'A preliminary idea to add collaborative captions and tags to shared albums in the native Photos app.',
-    fullDescription: 'This is a preliminary idea, but when we create memories in the native Photos app, we should be able to caption photos, tag contacts who the collection is shared with, etc. This makes it a lot more collaborative and makes it feel more like a scrapbook to be shared and is more personal than just a simple shared album.',
-    imageUrl: '',
-    date: 'June 2026',
-    role: 'Product Manager',
-    path: '/works/photo-captions'
   }
 ];
 
