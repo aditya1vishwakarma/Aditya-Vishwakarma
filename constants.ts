@@ -41,7 +41,7 @@ export const PROJECTS: Project[] = [
     category: 'iOS Development',
     description: 'An iOS app that photographs, classifies, and curates architecture using native platform frameworks.',
     fullDescription: 'Placemarks is my in-development iOS app that allows you to curate the architecture you see around you. Just take a photo of a building you like and the app will suggest tags related to the photo. The result is an extremely personal mood board that stays on your phone. It uses Apple\'s native Vision, SwiftData, AVFoundation, and MapKit frameworks.',
-    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/placemarks.avif',
+    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/Placemarks%20Banner.avif',
     date: '2026',
     role: 'PM/ Developer',
     tools: ['Xcode 27', 'Figma', 'Claude Code'],

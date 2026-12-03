@@ -89,45 +89,28 @@ const PhotosScrapbooks = () => {
         </Section>
 
         <Section>
-          <H2>Questions I’d expect in review</H2>
+          <H2>Measuring Feature Success</H2>
           <P>
-            These are the pushbacks I’d expect from the Photos team, and what I’d do about each one.
-          </P>
-          <List type="numbered">
-            <ListItem>A real trip album has hundreds of photos, and a book of every moment would run to dozens of pages. So the book has a fixed budget: never more than seven pages after the cover, however big the album. Every day gets a page, and so do the trip’s first and last stops, so the book runs from where the trip started to where it ended. The biggest stops get the rest. A 300-photo road trip comes to about twenty photos, a couple of minutes when played.</ListItem>
-            <ListItem>Pages depend on knowing where each photo was taken. Shared albums made or upgraded in iOS 27 keep location, so the Scrapbook needs iOS 27. Location comes first; when someone has turned location off for Camera, a page falls back to the time of day, like “Saturday morning.” Imported photos and images saved from a chat carry the date they were saved, not taken, so they stay out of the book unless someone puts one on a page by hand. Photos added from Android are out of the first version.</ListItem>
-            <ListItem>The book has to be the same on every phone, or “look at page four” stops making sense. The first device to build it saves which photos go on which page, as small records alongside the album: the same kind of data as comments, which iCloud already syncs. Edits are records too. Rebuilding the book on each phone could give different results on different versions of iOS.</ListItem>
-            <ListItem>One person’s change reaches everyone. Edits follow the album’s permissions in iOS 27. When someone takes a photo off a page, Photos fills the space with another from that stop, never a near-identical shot of the one removed, so taking out a photo of yourself doesn’t bring back a friend’s version of it. A photo someone adds stays.</ListItem>
-            <ListItem>Not every shared album is one trip. Photos groups an album into trips by place and time, as it already finds trips in a library. An album with one trip gets the book in the demo. One with several, like a road trip in July and Japan in November, opens on a list with a book for each, and a few photos from an ordinary weekend stay in the grid. People can rename, merge, split or hide a trip without touching the photos. The grid always stays the raw album, which is why the Scrapbook is a view you switch to.</ListItem>
-            <ListItem>Most people won’t write. The book holds up without captions, because Photos picks the photos, and a caption makes it better by putting its photo on the page, first. I’d watch how many albums get a caption in their first week, and work on how people find the caption field before adding anything else.</ListItem>
-            <ListItem>Memories already makes films from your library, and Journal holds private writing. The Scrapbook is everyone’s photos, the same book for the whole group, edited together, and it’s a view of an album they already share, so nobody has to choose where the trip goes.</ListItem>
-          </List>
-        </Section>
-
-        <Section>
-          <H2>How I’d measure it</H2>
-          <P>
-            For a feature inside the OS, I’d learn more from internal use and the developer and public betas than from A/B tests. Analytics are opt-in and shouldn’t touch what anyone wrote, so I’d measure counts: how many albums get opened as a Scrapbook, how often Play runs to the end, how many albums get a caption in their first week, and how often people swap a photo off a page. A high swap rate would mean Photos is picking the wrong photos. If people start leaving albums or hiding them from Memories, I’d treat that as a warning.
+            As an iOS feature, I’d learn more from internal use and the developer and public betas than from A/B tests. Analytics are opt-in and shouldn’t touch what anyone wrote, so I’d measure counts: how many albums get opened as a Scrapbook, how often Play runs to the end, how many albums get a caption in their first month or so. Since the system also curates photos FOR the user, like in Memories, how often people swap a photo off a page is a critical metric to measure for effectiveness of selection. A high swap rate would mean Photos is picking the wrong photos and vice versa.
           </P>
         </Section>
 
         <Section>
-          <H2>Designing the details</H2>
+          <H2>User Experience and Behavior</H2>
 
-          <H3>Every state</H3>
+          <H3>State Considerations</H3>
           <List>
-            <ListItem>With nothing written, a photo shows a single “Add a caption” pill. Writing always starts on the photo, never on a Scrapbook page or in the player.</ListItem>
-            <ListItem>With a caption, the photo shows the caption, the newest comments that fit, and an “Add a comment” field that says who can read it: “Shared with Mina, Priya and Ralph.”</ListItem>
-            <ListItem>With a long thread, older comments fold into a line like “4 earlier comments,” on the photo and on its page.</ListItem>
-            <ListItem>While someone types, the sheet moves above the keyboard and can grow taller there.</ListItem>
-            <ListItem>While the album plays, only captions show. With Captions turned off in the player’s More menu, the photos play bare.</ListItem>
-            <ListItem>When two people caption a photo at once, the second caption becomes a comment, with a line telling its writer why, so nothing they wrote goes missing.</ListItem>
+            <ListItem>In an empty state, a photo is displayed as it is now, but with a single “Add a caption” pill. Captiosn are unique to individual photos over an entire scrapbook or album.</ListItem>
+            <ListItem>With a caption, the photo shows the caption, the newest comments that fit. Comments show up on their own sheet so it's height adjustable either half sheet or full sheet.”</ListItem>
+            <ListItem>In a half sheet with a long thread, older comments fold into a line like “4 earlier comments,” on the photo and on its page.</ListItem>
+            <ListItem>While the album plays, only captions captions are displayed on the slideshow. The user can disable this feature via the "more" button.</ListItem>
+            <ListItem>Users can edit a main caption or write in a comment. It's very explicit and anyone who has edit access can edit the caption.</ListItem>
             <ListItem>When someone leaves the album, their tags turn into plain text, and anyone can remove a tag of themselves.</ListItem>
           </List>
 
           <H3>Type and hierarchy</H3>
           <P>
-            What people write is set in New York, Apple’s serif, and the interface stays in San Francisco, so you can tell at a glance what a person said. Captions are about 22 points and comments about 16, stepping down to 19 and 15 on a Scrapbook page with more than one caption. The avatars share one column, so every line starts at the same edge whether it’s a caption or a reply. A tag is the same serif in italic with a thin underline, which marks it without turning the sentence into a row of blue links.
+            What people write is set in New York for a more personal look. Future adaptations could support more than 1 defualt font for more expersivity. Font sizing, icon placement, dividers, and any other components woudl adhere to Apple's HIG guidelines, as this is a system app.
           </P>
 
           <H3>Accessibility and other languages</H3>
@@ -137,25 +120,24 @@ const PhotosScrapbooks = () => {
             <ListItem>Reduce Transparency makes the sheet solid, and Increase Contrast strengthens its edge.</ListItem>
             <ListItem>Reduce Motion stops the slow pan and zoom while the album plays, and turns the Scrapbook’s pages without the depth.</ListItem>
             <ListItem>In Arabic and Hebrew the component mirrors, with the avatar on the right, and the Scrapbook turns from right to left.</ListItem>
-            <ListItem>New York doesn’t cover every script, so the fallback serif for those languages needs to be chosen on purpose.</ListItem>
           </List>
 
-          <H3>Finding it</H3>
+          <H3>Feature Discoverability</H3>
           <P>
-            A small text.bubble symbol marks captioned photos in the grid, so people can see which photos have something written on them without the grid getting busy. Scrapbook sits in the view menu beside Grid, where people already change how an album looks. The Captions switch lives in the player’s More menu, next to the other playback options, instead of in Settings.
+            Collaborating with marketing would be key here as native Scrapbook would have a widespread potential to be adopted by billiosn of Apple users. The same focus that is placed on Shared albums for sharing moments, privacy and now upgraded quality would be placed on Scrapbooks. Since this feature lives in the same UI, switching to the experience is as simple as a tap.
+            Another consideration could be to make it a 'Media Type' in Photos. So scrapbooks are also visible and displayable, however I'd need to work with Photos team to see if this is redundant since memoreis and shared albums already exist.
           </P>
         </Section>
 
         <Section>
           <H2>Designing the system</H2>
 
-          <H3>Other Apple devices</H3>
+          <H3>Other Apple Platforms (Working out The Experience)</H3>
           <List>
             <ListItem>On iPad and Mac, the Scrapbook opens as two-page spreads.</ListItem>
             <ListItem>On Mac, the comment sheet appears on hover and Return posts a comment.</ListItem>
             <ListItem>On Apple TV, the album plays with captions as large subtitles, and there’s no typing.</ListItem>
             <ListItem>In Vision Pro, a caption sits along the photo’s lower edge, at the photo’s depth, so it reads as part of the print.</ListItem>
-            <ListItem>On Apple Watch, you can reply to a notification by dictation or a quick reply, and nothing more.</ListItem>
           </List>
 
           <H3>Notifications</H3>
@@ -163,29 +145,35 @@ const PhotosScrapbooks = () => {
             Photos would keep notifying people about album activity the way Shared Albums do today, and a tag notifies the person tagged. Nothing in this design sends a notification on its own: not the Scrapbook, and not a new trip.
           </P>
 
-          <H3>Where the conversation lives</H3>
+          <H3>Siri AI considerations</H3>
           <P>
-            There will be a group chat about the trip anyway. Sharing the album into Messages would link back to it instead of copying the comments, so there’s one place to reply. Comments stay attached to their photo, where they’ll still make sense a year later. Captions would also be searchable in Photos on the device, and Siri could find them.
+           Captions and comments would be searchable in Photos and through spotlight. This also means that it is additional data that Siri AI would need to index.
           </P>
-
-          <H3>The hard moments</H3>
-          <List>
-            <ListItem>Anyone can leave the album, and hiding it from Memories and the widget would sit alongside the option Photos already has to feature a person less.</ListItem>
-            <ListItem>The person who took a photo, and anyone who manages the album, can remove a caption on it without anyone being notified.</ListItem>
-            <ListItem>Tags are never suggested from your People album, because those face names live on your device and nobody else should see them.</ListItem>
-            <ListItem>Communication Limits, which today cover calls, FaceTime, Messages and iCloud contacts, would extend to comment threads.</ListItem>
-          </List>
 
           <H3>Who has to agree</H3>
           <P>
-            Human Interface Design, Accessibility, Localization and Privacy would review the design. The iCloud, Messages and Notifications teams own the services it runs on, and Legal and Trust &amp; Safety would weigh in on anything people post.
+            Human Interface Design, Accessibility, Localization and Privacy would review the design. The iCloud, Messages and Notifications teams own the services it runs on, and Legal and Trust &amp; Safety would weigh in on anything people post. The scrabook experience would really benefit from some design focus from the HIG team to make the experience extremely personal in a particularly Apple way.
           </P>
 
           <H3>Phasing</H3>
           <List>
             <ListItem>The first version ships on iPhone, iPad and Mac, for albums made or upgraded in iOS 27: captions on the photo, tags, and the Scrapbook with a book for each trip. Photos added from Android stay out of the book, and imported photos only go in by hand.</ListItem>
-            <ListItem>The next brings captions to Apple TV and Vision Pro, lets people export a trip as a movie with captions burned in (comments never are), and has Memories and the Photos widget open a trip’s Scrapbook when its anniversary comes up.</ListItem>
-            <ListItem>After that come thread summaries and suggested captions, only when someone asks for them.</ListItem>
+            <ListItem>Future iterations brings scrabooks to Apple TV and Vision Pro. And lets people export a trip as a movie with captions burned in (comments would not be)</ListItem>
+          </List>
+        </Section>
+        <Section>
+          <H2>Challenging Questions to Answer</H2>
+          <P>
+            These are the pushbacks I’d expect from the Photos team, and what I’d do about each one.
+          </P>
+          <List type="numbered">
+            <ListItem>A real trip album has hundreds of photos, and a book of every moment would run to dozens of pages. So the book has a fixed length of 7 pages to prevent swipe fatigue. Hhowever big the album. Every day gets a page, and so do the trip’s first and last stops, so the book runs from where the trip started to where it ended, and as a fallback, date ranges. A 300-photo road trip comes to about twenty photos, a couple of minutes when played, but still limited to the 90 second export rule..</ListItem>
+            <ListItem>Pages depend on knowing where each photo was taken. Shared albums made or upgraded in iOS 27 keep location, so Scrapbook would be an iOS 27 and after only feature in this initial scoping. Location is prioritized; when someone has turned location off for Camera, a page falls back to the time of day, like “Saturday morning.” Imported photos and images saved from a chat carry the date they were saved, not taken, so they stay out of the book unless someone puts one on a page by hand. Photos added from Android are out of the first version.</ListItem>
+            <ListItem>The book has to be the same on every phone, or “look at page four” stops making sense. The first device to build it saves which photos go on which page, as small records alongside the album: the same kind of data as comments, which iCloud already syncs. Edits are records too. Rebuilding the book on each phone could give different results on different versions of iOS.</ListItem>
+            <ListItem>One person’s change reaches everyone. Edits follow the album’s permissions in iOS 27. When someone takes a photo off a page, Photos fills the space with another from that stop, never a near-identical shot of the one removed, so taking out a photo of yourself doesn’t bring back a friend’s version of it. A photo someone adds stays.</ListItem>
+            <ListItem>Not every shared album is jusdt one trip. A lot of users use shared albums as a long-running shared photo dump space. So Scrapbooks, would group by place and time, as it already finds trips in a library. An album with one trip gets the book in the demo. One with several, like a road trip in July and Japan in November, opens on a list with a book for each, and a few photos from an ordinary weekend stay in the grid. People can rename, merge, split or hide a trip without touching the photos. The grid always stays the raw album, which is why the Scrapbook is a view you switch to.</ListItem>
+            <ListItem>Users may not write in captions. The book holds up without captions, because Photos picks the photos as memories does now. But brings the functionality to a shgared album. I’d watch how many albums get a caption in their first week, and work on how people find the caption field before adding anything else.</ListItem>
+            <ListItem>Memories already makes films from your library, and Journal holds private writing. The Scrapbook is everyone’s photos, the same book for the whole group, edited together, and it’s a view of an album they already share, so nobody has to choose where the trip goes.</ListItem>
           </List>
         </Section>
       </Expandable>

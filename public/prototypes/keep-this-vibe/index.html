@@ -2057,9 +2057,11 @@
       border-radius: 50%;
       z-index: 96;
       pointer-events: none;
-      background: rgba(255, 255, 255, .4);
-      /* white ring, then a faint dark one so it still reads over light album art */
-      box-shadow: 0 0 0 2.5px #fff, 0 0 0 4.5px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .35);
+      /* A quiet translucent disc, as the iPad's pointer: no shadow, no ripple. The dark fill
+         carries it over light art, the 1px white hairline over dark art and in dark mode.
+         A tap is only the disc pressing in and easing back out (the scale set in gset). */
+      background: rgba(0, 0, 0, .35);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, .5);
       opacity: 0;
       transition: opacity .25s ease;
       will-change: transform;
@@ -2067,31 +2069,6 @@
 
     .ghost.show {
       opacity: 1;
-    }
-
-    .ghost::after {
-      content: '';
-      position: absolute;
-      inset: -2px;
-      border-radius: 50%;
-      box-shadow: 0 0 0 3px #fff;
-      opacity: 0;
-    }
-
-    .ghost.tap::after {
-      animation: ripple .6s cubic-bezier(.2, .7, .3, 1);
-    }
-
-    @keyframes ripple {
-      from {
-        opacity: 1;
-        transform: scale(.85);
-      }
-
-      to {
-        opacity: 0;
-        transform: scale(2.3);
-      }
     }
 
     /* Watch-only (stacked, i.e. phones): bigger still, as the phone is drawn smaller */
@@ -4536,14 +4513,11 @@
       }
       async function tap(el, tk, ms) {
         const p = await ghostTo(el, tk, ms);
-        gset(p.x, p.y, true, 90);
-        ghost.classList.remove('tap');
-        void ghost.offsetWidth;
-        ghost.classList.add('tap');
+        gset(p.x, p.y, true, 90);                      // press: the disc shrinks
         await wait(110, tk);
-        gset(p.x, p.y, false, 160);
+        gset(p.x, p.y, false, 160);                    // lift: it grows back
       }
-      const ghostHide = () => ghost.classList.remove('show', 'tap');
+      const ghostHide = () => ghost.classList.remove('show');
 
       async function cut(fn, tk) {
         if (ff >= 0) return fn();                      // jumping: already under the veil
