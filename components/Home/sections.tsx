@@ -971,7 +971,7 @@ export const ContactSection: React.FC = () => {
         ))}
       </ul>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-10 font-sans text-[13px] text-charcoal/75">
-        <p>Designed by Aditya, Built with Claude</p>
+        <p>Designed by Aditya</p>
         <p>California {new Date().getFullYear()}</p>
       </div>
     </div>
