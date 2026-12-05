@@ -4,13 +4,22 @@ import PrototypeFrame from '../../components/Writing/PrototypeFrame';
 import { Section, Lead, P, H2, H3, List, ListItem, Expandable } from '../../components/Writing/Prose';
 import JourneyDiagram from './photosscrapbooks/JourneyDiagram';
 
+/** The piece's one line: what it is. */
+const LINE = "Evolving Shared Albums into a more personal experience by introducing Scrapbooks in iOS's native Photos app.";
+
 const PhotosScrapbooks = () => {
   return (
     <WritingLayout
       title="Shared Album Scrap&shy;book"
       category="Selected Works"
     >
-      {/* The working prototype, first: public/prototypes/photo-captions */}
+      {/* Stacked (a phone), its one line goes right over the prototype; split in two, the prototype is the first thing
+          in the column, and the line follows it. */}
+      <div className="split:hidden">
+        <Lead className="mb-4!">{LINE}</Lead>
+      </div>
+
+      {/* The working prototype: public/prototypes/photo-captions */}
       <PrototypeFrame
         src="/prototypes/photo-captions/index.html"
         title="Shared Album Scrapbook, a working prototype of the feature"
@@ -18,10 +27,8 @@ const PhotosScrapbooks = () => {
         caption=""
       />
 
-      <Section className="mb-4">
-        <Lead>
-          Evolving Shared Albums into a more personal experience by introducing Scrapbooks in iOS's native Photos app.
-        </Lead>
+      <Section className="mb-4 hidden split:block">
+        <Lead>{LINE}</Lead>
       </Section>
 
       <Section>

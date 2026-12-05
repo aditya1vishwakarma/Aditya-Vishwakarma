@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { HEAD_TOP, PANE_PAD, PULL, usePaneActions, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
 import { pieceAt, usePiecePath, type PieceLink } from './pieces';
 import { useFitTitle } from './useFitTitle';
+import { useFitNeighbours } from './useFitNeighbours';
 import { PLAN_ROOM } from './FloorPlan';
 
 interface WritingLayoutProps {
@@ -31,8 +32,11 @@ const RULE = 'border-t border-charcoal/10';
 const HEAD_LINK =
   'group flex h-10 items-center gap-2 px-2 text-[12px] font-medium uppercase tracking-[0.16em] text-charcoal/75 ' +
   'transition-colors duration-300 hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss';
-/** The size of a way to the piece before or after. */
-const NEIGHBOUR = 'text-[clamp(20px,1.5vw,25px)]';
+/**
+ * The size of a way to the piece before or after: its own, unless its name needs less to fit its half on one line
+ * (`--neighbour`, from `useFitNeighbours`).
+ */
+const NEIGHBOUR = '[font-size:var(--neighbour,clamp(20px,1.5vw,25px))]';
 /**
  * Pointed at or focused, a way to the piece before or after turns over: lifted onto charcoal, its words in the
  * glass's colour, the opposite of the page in either look, so it's plain which is chosen. On the same conditions as
@@ -121,14 +125,18 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
       {next ? <ArrowRight size={18} strokeWidth={1.75} /> : <ArrowLeft size={18} strokeWidth={1.75} />}
     </span>
   );
-  const name = <span className={`relative font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>{to.title}</span>;
+  const name = (
+    <span data-neighbour-name="" className={`relative font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>
+      {to.title}
+    </span>
+  );
   return (
     <a
       href={`#${to.path}`}
       rel={dir}
       onClick={go}
-      className={`group relative grid items-start gap-x-3 focus-visible:outline-none ${
-        next ? 'grid-cols-[minmax(0,1fr)_auto] text-right md:col-start-2' : 'grid-cols-[auto_minmax(0,1fr)] text-left'
+      className={`group relative grid content-start items-start gap-x-2 focus-visible:outline-none md:gap-x-3 ${
+        next ? 'col-start-2 grid-cols-[minmax(0,1fr)_auto] text-right' : 'grid-cols-[auto_minmax(0,1fr)] text-left'
       }`}
     >
       <span
@@ -146,7 +154,14 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
           {name}
         </>
       )}
-      <span className={`relative mt-1 text-[15px] italic text-charcoal/75 transition-colors duration-300 ${TURNED_SOFT} ${next ? 'col-start-1' : 'col-start-2'}`}>({to.label})</span>
+      {/* Three quarters of the name's size (15px under a name at its own 20px), and never under 11px */}
+      <span
+        className={`relative mt-1 [font-size:max(11px,calc(var(--neighbour,clamp(20px,1.5vw,25px))*0.75))] italic text-charcoal/75 transition-colors duration-300 ${TURNED_SOFT} ${
+          next ? 'col-start-1' : 'col-start-2'
+        }`}
+      >
+        ({to.label})
+      </span>
     </a>
   );
 };
@@ -200,7 +215,9 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
   const room = useRef<HTMLDivElement>(null);
   const block = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const neighbours = useRef<HTMLElement>(null);
   useFitTitle({ block, heading, room, column }, [title, subtitle]);
+  useFitNeighbours(neighbours, [piece?.prev?.title, piece?.next?.title]);
 
   // Going, the card is held where the reader left it while the pane goes back to the top for the next — moved up by
   // as far as it was scrolled. A column pinned to the glass would then be carried up out of sight with it, so it's
@@ -320,10 +337,12 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
 
         {(prev || next) && (
           // At the foot of the column, however short the piece, with room under it; split in two, as wide as the bleed
-          // pictures, clear of the plan at the right.
+          // pictures, clear of the plan at the right. The two side by side on one row, the piece before at the left
+          // and the one after at the right, on a phone too: their names set as small as they need to fit their halves.
           <nav
+            ref={neighbours}
             aria-label={isWork ? 'More work' : 'More writing'}
-            className={`mx-auto mt-auto grid w-full max-w-[var(--measure)] grid-cols-1 gap-x-10 gap-y-8 pt-8 md:grid-cols-2 split:ml-[var(--gutter)] split:mr-[var(--room-right)] split:w-auto split:max-w-none split:pb-[88px] ${RULE}`}
+            className={`mx-auto mt-auto grid w-full max-w-[var(--measure)] grid-cols-2 gap-x-4 gap-y-8 pt-8 md:gap-x-10 split:ml-[var(--gutter)] split:mr-[var(--room-right)] split:w-auto split:max-w-none split:pb-[88px] ${RULE}`}
           >
             {prev && <Neighbour to={prev} dir="prev" />}
             {next && <Neighbour to={next} dir="next" />}

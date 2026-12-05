@@ -2078,8 +2078,8 @@
       margin: -34px 0 0 -34px;
     }
 
-    .watch .panel,
-    .watch .shield span {
+    .watch .shield span,
+    .watch #tryBtn {
       display: none;
     }
 
@@ -2087,113 +2087,103 @@
       cursor: default;
     }
 
-    /* Step popovers, beside each tap. Drawn outside the scaled phone, at full size. */
-    .pop {
+    /* Paused (a tap on the phone, or the controls): the screen frosts over, as the site's glass does, and a small
+       play mark sits on it. The frost comes and goes by its blur, never by fading: Safari paints faded frosted glass
+       white. Over everything on the screen but the island and the home bar, as on a phone. */
+    .frost {
       position: absolute;
-      left: 0;
-      top: 0;
-      z-index: 6;
-      width: min(290px, calc(100vw - 20px));
-      padding: 12px 14px 13px;
-      background: #FBFAF8;
-      color: #23211F;
-      font-family: var(--switzer);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, .3), 0 2px 6px rgba(0, 0, 0, .12);
-      opacity: 0;
-      transform: translateY(6px);
-      transition: opacity .22s ease, transform .35s var(--ios);
-      pointer-events: none;
-    }
-
-    .pop.below {
-      transform: translateY(-6px);
-    }
-
-    .pop.show {
-      opacity: 1;
-      transform: none;
-    }
-
-    .pop-k {
-      font-size: 11.5px;
-      color: rgba(35, 33, 31, .75);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .pop-t {
-      font-size: 16px;
-      font-weight: 500;
-      letter-spacing: -.01em;
-      line-height: 1.2;
-      margin-top: 4px;
-    }
-
-    .pop-b {
-      font-size: 13.5px;
-      font-weight: 400;
-      line-height: 1.4;
-      color: rgba(35, 33, 31, .85);
-      margin-top: 4px;
-    }
-
-    .pop-arrow {
-      position: absolute;
-      left: var(--ax, 50%);
-      width: 12px;
-      height: 12px;
-      margin-left: -6px;
-      background: inherit;
-      transform: rotate(45deg);
-    }
-
-    .pop.above .pop-arrow {
-      bottom: -6px;
-    }
-
-    .pop.below .pop-arrow {
-      top: -6px;
-    }
-
-    .pop.center .pop-arrow {
+      inset: 0;
+      z-index: 96;
       display: none;
+      pointer-events: none;
+      background: rgba(251, 250, 248, .14);
+      -webkit-backdrop-filter: blur(16px) saturate(1.1);
+      backdrop-filter: blur(16px) saturate(1.1);
     }
 
-    /* Tap to pause (auto-moving content must be pausable) */
+    :root[data-theme="dark"] .frost {
+      background: rgba(36, 40, 45, .2);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .frost {
+        background: rgba(36, 40, 45, .2);
+      }
+    }
+
+    .frost.show {
+      display: block;
+      animation: frost-in .35s ease both;
+    }
+
+    .frost.out {
+      display: block;
+      animation: frost-out .25s ease both;
+    }
+
+    /* The phone's own motion holds while it's paused; the frost coming over it doesn't */
+    .is-paused .screen .frost {
+      animation-play-state: running !important;
+    }
+
+    @keyframes frost-in {
+      from {
+        background-color: transparent;
+        -webkit-backdrop-filter: blur(0) saturate(1);
+        backdrop-filter: blur(0) saturate(1);
+      }
+    }
+
+    @keyframes frost-out {
+      to {
+        background-color: transparent;
+        -webkit-backdrop-filter: blur(0) saturate(1);
+        backdrop-filter: blur(0) saturate(1);
+      }
+    }
+
     .pause-ind {
       position: absolute;
       inset: 0;
       z-index: 6;
       display: grid;
-      place-content: center;
-      justify-items: center;
-      gap: 10px;
+      place-items: center;
       pointer-events: none;
       opacity: 0;
-      transition: opacity .2s ease;
+      transform: scale(.9);
+      transition: opacity .25s ease, transform .35s var(--ios);
     }
 
     .pause-ind.show {
       opacity: 1;
+      transform: none;
     }
 
+    /* Going a step back or on, on a phone: the same mark as a pause's, over the frost, saying the way it's going:
+       forward, or (turned) back. It comes in quickly and goes as the frost clears; paused, it stands in for the play
+       mark while it's up. */
+    .jump-ind.show {
+      transition-duration: .15s, .3s;
+    }
+
+    .jump-ind.back svg {
+      transform: scaleX(-1);
+    }
+
+    .jumping .pause-ind.show:not(.jump-ind) {
+      opacity: 0;
+    }
+
+    /* The site's off-white, a little clear, with no frost of its own (it fades) */
     .pi-btn {
-      width: 68px;
-      height: 68px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       display: grid;
       place-items: center;
-      background: rgba(0, 0, 0, .55);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .5);
-    }
-
-    .pi-t {
-      font: 600 13px var(--font);
-      color: #fff;
-      background: rgba(0, 0, 0, .55);
-      padding: 6px 12px;
-      border-radius: 14px;
+      background: color-mix(in srgb, var(--on-solid) 88%, transparent);
+      color: var(--solid);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .04);
     }
 
     /* Jumping to a step: everything lands where it would be, under the veil, without animating there */
@@ -2372,6 +2362,37 @@
       background: var(--ink);
       transform-origin: 0 50%;
       transform: scaleX(0);
+    }
+
+    /* The story's count, and its controls beside it: back a step, pause, on a step */
+    .p-ctl {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 28px;
+    }
+
+    .p-tr {
+      display: flex;
+      align-items: center;
+      margin-right: -8px;
+    }
+
+    .p-cb {
+      width: 30px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      background: none;
+      border: 0;
+      color: var(--ink-75);
+      cursor: pointer;
+      transition: color .15s ease;
+    }
+
+    .p-cb:hover {
+      color: var(--ink);
     }
 
     .p-swap {
@@ -2872,6 +2893,171 @@
       max-width: 460px;
     }
 
+    /* Phones (watch-only): the phone as big as the room allows, and the panel's words right under it, centred: the
+       step's number, then its title and what it shows, as tall as the longest step so the phone never moves. A step
+       back and on are chevrons either side of the number (.step-hit); a tap on the phone pauses it. */
+    .embed.watch:not(.row) .stage {
+      position: relative;
+      justify-content: flex-start;
+      padding-top: 10px;
+      padding-bottom: 6px;
+      gap: 16px;
+    }
+
+    /* The words 64px in (the stage's 12, and 52 more): clear of the chevrons on the margins, and of the scroll ring,
+       which floats over the glass's foot 22–62px from its right; the figure's own caption keeps the same margins */
+    .embed.watch:not(.row) .panel {
+      position: relative;
+      align-self: stretch;
+      width: auto;
+      max-width: none;
+      height: var(--under-h);
+      max-height: none;
+      overflow: visible;
+      padding: 0 52px;
+      text-align: center;
+    }
+
+    .embed.watch:not(.row) .panel.more {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    .embed.watch:not(.row) .panel> :not(#pDemo),
+    .embed.watch:not(.row) #pSegs,
+    .embed.watch:not(.row) .p-tr {
+      display: none;
+    }
+
+    .embed.watch:not(.row) .p-ctl {
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .embed.watch:not(.row) #pCount {
+      font-size: 12px;
+    }
+
+    .embed.watch:not(.row) .p-st {
+      font-size: 16px;
+      letter-spacing: -.01em;
+      line-height: 1.2;
+      margin-top: 4px;
+    }
+
+    .embed.watch:not(.row) .p-sb {
+      font-size: 13.5px;
+      line-height: 1.4;
+      margin-top: 3px;
+      min-height: 0;
+    }
+
+    /* A step back and on, on a phone: a thin chevron on either margin, centred on the step's words, which they
+       flank as a pager does. Next to the step's number and words, they can only mean a step (a skip mark reads as
+       another track, or another piece). Each is tapped across the words' whole height and 44px across, the least
+       Apple's guidelines give a control. They come in with the first step, not before, and on the first step back
+       is faded and does nothing. */
+    .step-hit {
+      display: none;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 44px;
+      padding: 0;
+      place-items: center;
+      background: none;
+      border: 0;
+      color: var(--ink-75);
+      cursor: pointer;
+      opacity: 0;
+      transition: color .15s ease, opacity .3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .embed.watch:not(.row) .step-hit {
+      display: grid;
+    }
+
+    .begun .step-hit {
+      opacity: 1;
+    }
+
+    /* From the panel's edges (the stage's 12px in), so each mark sits on the text margin */
+    #stepBack {
+      left: -9px;
+    }
+
+    #stepOn {
+      right: -9px;
+    }
+
+    .step-hit svg {
+      width: 16px;
+      height: 16px;
+      transition: transform .2s var(--ios);
+    }
+
+    .step-hit:active,
+    .step-hit.pressed {
+      color: var(--ink);
+    }
+
+    #stepBack:active svg,
+    #stepBack.pressed svg {
+      transform: translateX(-2px);
+    }
+
+    #stepOn:active svg,
+    #stepOn.pressed svg {
+      transform: translateX(2px);
+    }
+
+    .at-first #stepBack {
+      opacity: .3;
+      pointer-events: none;
+    }
+
+    .step-hit:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: -6px;
+    }
+
+    /* And unseen, as Instagram does it: the room either side of the phone, as tall as it and out to the frame's
+       edge, short of the phone by 8px, steps back or on too. Pressed, its chevron answers (.pressed). */
+    .side-hit {
+      display: none;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: calc(var(--gutter, 0px) - 8px);
+      padding: 0;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      pointer-events: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .embed.watch:not(.row) .side-hit {
+      display: block;
+    }
+
+    .begun .side-hit {
+      pointer-events: auto;
+    }
+
+    .at-first #sideBack {
+      pointer-events: none;
+    }
+
+    #sideBack {
+      right: calc(100% + 8px);
+    }
+
+    #sideOn {
+      left: calc(100% + 8px);
+    }
+
     @media (prefers-reduced-motion: reduce) {
 
       *,
@@ -3236,23 +3422,27 @@
             <button id="toastAct" hidden></button>
           </div>
           <div class="ghost" id="ghost" aria-hidden="true"></div>
+          <div class="frost" id="frost" aria-hidden="true"></div>
           <div class="veil" id="veil" aria-hidden="true"></div>
           <button class="shield" id="shield" aria-label="Take over the prototype"><span>Tap to try it yourself</span></button>
           <div class="home-ind"></div>
         </div>
       </div>
-      <div class="pop" id="pop" role="status" aria-live="polite">
-        <div class="pop-k" id="popK"></div>
-        <div class="pop-t" id="popT"></div>
-        <div class="pop-b" id="popB"></div>
-        <i class="pop-arrow" aria-hidden="true"></i>
-      </div>
       <div class="pause-ind" id="pauseInd" aria-hidden="true">
-        <span class="pi-btn"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff">
+        <span class="pi-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <path d="M8 5.4v13.2a.9.9 0 0 0 1.37.77l10.5-6.6a.9.9 0 0 0 0-1.54L9.37 4.63A.9.9 0 0 0 8 5.4z" />
           </svg></span>
-        <span class="pi-t" id="pauseTxt">Paused · tap to play</span>
       </div>
+      <!-- Going a step back or on, on a phone: the way it's going, over the frost -->
+      <div class="pause-ind jump-ind" id="jumpInd" aria-hidden="true">
+        <span class="pi-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2.5 6.5v11a.8.8 0 0 0 1.25.66L12 12.66v4.84a.8.8 0 0 0 1.25.66l8-5.5a.8.8 0 0 0 0-1.32l-8-5.5A.8.8 0 0 0 12 6.5v4.84L3.75 5.84A.8.8 0 0 0 2.5 6.5z" />
+          </svg></span>
+      </div>
+      <!-- On a phone, unseen: the room either side of the phone steps back or on, as Instagram does it (the chevrons
+           under it are the controls a screen reader is given) -->
+      <button class="side-hit" id="sideBack" tabindex="-1" aria-hidden="true"></button>
+      <button class="side-hit" id="sideOn" tabindex="-1" aria-hidden="true"></button>
     </div>
 
     <!-- ═══════════════ PANEL (beside the phone) ═══════════════ -->
@@ -3260,8 +3450,18 @@
       <!-- While it runs itself: the story, on top -->
       <section class="p-sec" id="pDemo">
         <div class="p-segs" id="pSegs" role="group" aria-label="Steps"></div>
-        <div class="p-swap" id="pStory" aria-live="polite">
+        <div class="p-ctl">
+          <!-- On a phone: a step back and on, either side of the step's number -->
+          <button class="step-hit" id="stepBack" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
           <div class="p-count" id="pCount"></div>
+          <div class="p-tr" role="group" aria-label="Demo controls">
+            <button class="p-cb" id="pPrev" aria-label="Previous step"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2.6" width="2.1" height="10.8" rx=".8" /><path d="M13.6 3.4v9.2a.8.8 0 0 1-1.25.66L5.9 8.66a.8.8 0 0 1 0-1.32l6.45-4.6a.8.8 0 0 1 1.25.66z" /></svg></button>
+            <button class="p-cb" id="pPause" aria-label="Pause"></button>
+            <button class="p-cb" id="pNext" aria-label="Next step"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="11.9" y="2.6" width="2.1" height="10.8" rx=".8" /><path d="M2.4 3.4v9.2a.8.8 0 0 0 1.25.66l6.45-4.6a.8.8 0 0 0 0-1.32L3.65 2.74a.8.8 0 0 0-1.25.66z" /></svg></button>
+          </div>
+          <button class="step-hit" id="stepOn" aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+        </div>
+        <div class="p-swap" id="pStory" aria-live="polite">
           <h2 class="p-st" id="pTitle"></h2>
           <p class="p-sb" id="pBody"></p>
         </div>
@@ -4425,15 +4625,14 @@
       $('pSegs').innerHTML = STORY.map(([t], k) => `<button class="p-seg" data-step="${k}" aria-label="Go to step ${k + 1}, ${t}"><i><b></b></i></button>`).join('');
       $('pSegs').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) jumpTo(+b.dataset.step); });
 
-      function setStep(i, dur, { pop = true } = {}) {
+      function setStep(i, dur) {
         if (ff >= 0) {
           if (i < ff) { Object.assign(story, { i, dur, el: 0 }); return; }
           landJump();
         }
-        if (S.watch) dur *= 1.25;                      // popovers need reading time
+        if (S.watch) dur *= 1.25;                      // on a phone, its words are read in a narrow column
         Object.assign(story, { i, dur, el: 0 });
-        if (pop) showPop(i);
-        const [title, body] = STORY[i] || STORY_END;
+        const [title, body] = STORY[i] || (S.watch ? STORY_END_WATCH : STORY_END);   // a phone only watches: no turn to take
         const box = $('pStory');
         box.classList.add('out');
         setTimeout(() => {
@@ -4442,6 +4641,8 @@
           $('pBody').textContent = body;
           box.classList.remove('out');
         }, 170);
+        root.classList.add('begun');                   // the chevrons come in with it
+        root.classList.toggle('at-first', i === 0);
         renderSegs();
       }
 
@@ -4521,7 +4722,6 @@
 
       async function cut(fn, tk) {
         if (ff >= 0) return fn();                      // jumping: already under the veil
-        hidePop();
         const v = $('veil');
         v.classList.add('on');
         await wait(300, tk);
@@ -4533,11 +4733,17 @@
 
       // Going to a step from its bar. Under the veil, the demo runs from the top to that step at once (every wait
       // passes instantly, transitions are off), so the step starts exactly as it would have. Then the veil lifts.
-      let ff = -1;
+      // On a phone, the screen frosts over instead, as it does paused, and clears on the step it went to: the phone
+      // stays put, and the change reads as the prototype's own, not a cut to black.
+      let ff = -1, frosted = false, jumpWay = 1, jumpT = 0;
       async function coverJump(to, reset, tk) {
-        hidePop();
-        $('veil').classList.add('on');
-        await wait(300, tk);
+        frosted = S.watch;
+        if (frosted) {
+          frost(true);
+          showJump(jumpWay);
+        } else $('veil').classList.add('on');
+        await new Promise(r => setTimeout(r, frosted ? 250 : 300));    // not the demo's clock: a jump goes through while it's paused
+        if (tk.cancelled) throw CANCEL;
         root.classList.add('ff');
         ff = to;
         reset();
@@ -4545,12 +4751,32 @@
       function landJump() {
         ff = -1;
         settle();
+        // A jump can cut in on a step's own change of scene, its veil down: under the frost, the veil's lifted at once
+        if (frosted) $('veil').classList.remove('on');
         void screen.offsetWidth;                       // the state it jumped to, set without animating
         root.classList.remove('ff');
-        setTimeout(() => $('veil').classList.remove('on'), 60);
+        if (frosted) {
+          if (!S.userPaused) frost(false);             // paused, it stays frosted
+          jumpT = setTimeout(hideJump, 120);           // a beat longer than the frost, so the way it went is read
+          frosted = false;
+        } else setTimeout(() => $('veil').classList.remove('on'), 60);
       }
-      function jumpTo(i) {
-        if (S.mode === 'demo') startDemo(i);
+      // The way it's going, over the frost: forward, or back
+      function showJump(way) {
+        clearTimeout(jumpT);
+        $('jumpInd').classList.toggle('back', way < 0);
+        $('jumpInd').classList.add('show');
+        root.classList.add('jumping');
+      }
+      function hideJump() {
+        $('jumpInd').classList.remove('show');
+        root.classList.remove('jumping');
+      }
+      // Its way: back for an earlier step, and on for a later one, or the first again after the last
+      function jumpTo(i, way = i < story.i ? -1 : 1) {
+        if (S.mode !== 'demo') return;
+        jumpWay = way;
+        startDemo(i);
       }
 
       // What a jump clears: anything DJ was still saying from the steps it skipped through
@@ -4596,7 +4822,7 @@
 
           // 04 · Drag to choose how long (the finger is already on the lock)
           setStep(3, 5200);
-          await wait(360, tk);                               // let the popover land
+          await wait(360, tk);                               // a beat on the lock before the drag
           gset(onThumb(REVEAL_PULL), o.y, true, 100);
           await wait(100, tk);
           openRail('dragging');
@@ -4614,13 +4840,11 @@
           await stepDone(tk);
 
           // 05 · Up next stays on vibe
-          setStep(4, 5600, { pop: false });
+          setStep(4, 5600);
           const sc = $('npScroll');
           const target = Math.min($('queueCard').offsetTop - 96, sc.scrollHeight - sc.clientHeight);
           await tween(900, t => { sc.scrollTop = t * target; }, tk, easeInOut);
-          showPop(4);                                        // once the card has arrived
           await wait(S.watch ? 3800 : 2600, tk);
-          hidePop();
           await tween(800, t => { sc.scrollTop = (1 - t) * target; }, tk, easeInOut);
           await stepDone(tk);
 
@@ -4657,80 +4881,65 @@
 
 
       // ════════════════════════════════════════════════════════════
-      // WATCH-ONLY (stacked embed, i.e. phones): it runs itself, each step's
-      // words pop up beside its tap, and a tap anywhere pauses or resumes.
+      // WATCH-ONLY (stacked embed, i.e. phones): it runs itself, the panel's
+      // words sit under the phone, either side of it a step back or on, and a
+      // tap on it pauses or resumes.
       // ════════════════════════════════════════════════════════════
-      const pop = $('pop');
-      // Where each step's popover sits: beside the thing being tapped, clear of it
-      const POP_AT = [
-        { el: () => $('npTitle'), place: 'above', gap: 18 },                 // 01 over the art
-        { el: () => $('nextBtn'), place: 'below', gap: 8 },                  // 02 under Next
-        { el: () => djBtn, place: 'above', gap: 16 },                        // 03 over DJ
-        { el: () => djBtn, place: 'above', gap: () => 22 + 52 * S.scale },   // 04 clear of the duration labels
-        { el: () => $('queueCard'), place: 'below', gap: 8 },                // 05 under Up next
-        { el: () => $('nextBtn'), place: 'below', gap: 8 },                  // 06 under Next
-        { el: () => $('lockPill'), place: 'below', gap: 10 },                // 07 under the lock pill
-        { el: () => $('artWrap'), place: 'center', gap: 0 },                 // end
-      ];
-      let popStep = -1, popTimer = 0;
-
-      function showPop(i) {
-        if (!S.watch || ff >= 0) return;
-        const [title, body] = STORY[i] || STORY_END_WATCH;
-        popStep = i;
-        pop.classList.remove('show');
-        clearTimeout(popTimer);
-        popTimer = setTimeout(() => {
-          $('popK').textContent = i < STORY.length ? `${String(i + 1).padStart(2, '0')} / ${String(STORY.length).padStart(2, '0')}` : 'Replay';
-          $('popT').textContent = title;
-          $('popB').textContent = body;
-          placePop();
-          pop.classList.add('show');
-        }, 200);
+      // The screen frosting over (paused, or going to a step on a phone), or clearing, then gone
+      let frostT = 0;
+      function frost(on) {
+        const fr = $('frost');
+        clearTimeout(frostT);
+        if (on) {
+          fr.classList.remove('out');
+          fr.classList.add('show');
+        } else if (fr.classList.contains('show')) {
+          fr.classList.replace('show', 'out');
+          frostT = setTimeout(() => fr.classList.remove('out'), 260);
+        }
       }
 
-      function hidePop() {
-        popStep = -1;
-        clearTimeout(popTimer);
-        pop.classList.remove('show');
-      }
-
-      function placePop() {
-        if (popStep < 0) return;
-        const at = POP_AT[Math.min(popStep, POP_AT.length - 1)];
-        const gap = typeof at.gap === 'function' ? at.gap() : at.gap;
-        const wr = wrap.getBoundingClientRect(), ar = at.el().getBoundingClientRect();
-        const pw = pop.offsetWidth, ph = pop.offsetHeight;
-        const cx = ar.left + ar.width / 2 - wr.left;
-        // Kept within the window rather than the phone, so on a small phone it can be wider than the phone is
-        const vw = root.clientWidth;
-        const left = Math.max(10 - wr.left, Math.min(vw - wr.left - pw - 10, cx - pw / 2));
-        let top = at.place === 'above' ? ar.top - wr.top - gap - ph
-          : at.place === 'below' ? ar.bottom - wr.top + gap
-            : ar.top - wr.top + (ar.height - ph) / 2;
-        top = Math.max(8, Math.min(wr.height - ph - 8, top));
-        pop.className = `pop ${at.place}${pop.classList.contains('show') ? ' show' : ''}`;
-        pop.style.left = `${left}px`;
-        pop.style.top = `${top}px`;
-        pop.style.setProperty('--ax', `${Math.max(16, Math.min(pw - 16, cx - left))}px`);
-      }
-
-      function setUserPaused(on, label = 'Paused · tap to play') {
+      // Paused: the screen frosts over, with a play mark on it
+      function setUserPaused(on) {
         S.userPaused = on;
-        $('pauseTxt').textContent = label;
         $('pauseInd').classList.toggle('show', on);
+        frost(on);
         syncPaused();
+        renderCtl();
       }
+
+      // The story's controls: back a step, pause, on a step (the end card counts as one: back from it is the last
+      // step, and on from it, the first)
+      const PAUSE_I = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2.5" width="3.6" height="11" rx="1" /><rect x="9.4" y="2.5" width="3.6" height="11" rx="1" /></svg>';
+      const PLAY_I = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.9v10.2a.9.9 0 0 0 1.36.77l8.3-5.1a.9.9 0 0 0 0-1.54l-8.3-5.1A.9.9 0 0 0 4 2.9z" /></svg>';
+      function renderCtl() {
+        const pb = $('pPause');
+        pb.innerHTML = S.userPaused ? PLAY_I : PAUSE_I;
+        pb.setAttribute('aria-label', S.userPaused ? 'Play' : 'Pause');
+      }
+      $('pPause').onclick = () => setUserPaused(!S.userPaused);
+      const stepBack = () => jumpTo(Math.max(0, Math.min(story.i, STORY.length) - 1), -1);
+      const stepOn = () => jumpTo(story.i + 1 < STORY.length ? story.i + 1 : 0, 1);
+      $('pPrev').onclick = $('stepBack').onclick = stepBack;
+      $('pNext').onclick = $('stepOn').onclick = stepOn;
+      // The unseen strips either side of the phone step too; pressed, the chevron they stand for answers
+      [['sideBack', 'stepBack', stepBack], ['sideOn', 'stepOn', stepOn]].forEach(([strip, chevron, go]) => {
+        const s = $(strip), c = $(chevron);
+        s.onclick = go;
+        s.addEventListener('pointerdown', () => c.classList.add('pressed'));
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => s.addEventListener(t, () => c.classList.remove('pressed')));
+      });
+      renderCtl();
 
       function applyWatch(on) {
         if (S.watch === on) return;
         S.watch = on;
         root.classList.toggle('watch', on);
+        post({ type: 'kv-proto:watch', watch: on });          // the page's caption can say what's on a desktop
         if (on) {
           if (S.mode === 'live') watchDemo();                 // e.g. a tablet turned upright
-          if (reduceMotion) setUserPaused(true, 'Tap to play the demo');
+          if (reduceMotion) setUserPaused(true);
         } else {
-          hidePop();
           setUserPaused(false);
         }
       }
@@ -4754,6 +4963,7 @@
         if (S.mode === 'live') return;
         if (demoTk) demoTk.cancelled = true;
         ghostHide();
+        if (S.userPaused) setUserPaused(false);        // paused from the controls: the reader's turn runs
         S.mode = 'live';
         setSpeed(1);
         renderMode();
@@ -4847,22 +5057,44 @@
         // The phone as drawn: the panel beside it is exactly this tall, so the two always start and end level
         root.style.setProperty('--phone-h', `${852 * s}px`);
       }
+      // How tall a part of the panel is at its longest step, at this width: what it's given, so nothing moves from
+      // step to step. Each step's number is set too: before the first step, there's none yet.
+      function tallest(el) {
+        const c = $('pCount'), t = $('pTitle'), b = $('pBody'), keep = [c.innerHTML, t.textContent, b.textContent];
+        let h = 0;
+        [...STORY, STORY_END_WATCH].forEach(([title, body], i) => {
+          c.textContent = i < STORY.length ? `${String(i + 1).padStart(2, '0')} / ${String(STORY.length).padStart(2, '0')}` : 'Replay';
+          t.textContent = title;
+          b.textContent = body;
+          h = Math.max(h, el.offsetHeight);
+        });
+        [c.innerHTML, t.textContent, b.textContent] = keep;
+        return Math.ceil(h);
+      }
+
       function fit() {
         if (EMBED) {
           // Fitted to the iframe's box: the page sets its height, and the phone fits that as well as the width
           const W = root.clientWidth, H = root.clientHeight;
-          const pad = getComputedStyle(document.querySelector('.stage'));
-          const padY = parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom);
           const row = W >= 660;
           root.classList.toggle('row', row);
-          const panelW = row ? Math.round(Math.max(280, Math.min(380, W * .42))) : 0;
-          root.style.setProperty('--panel-w', `${panelW}px`);
-          const room = row ? W - panelW - 44 - 24 : W - 24;
-          applyScale(Math.max(.4, Math.min(1, room / (393 + RING * 2), (H - padY) / (852 + RING * 2))));
           // Phones get the self-running version: ?watch=1 / ?watch=0 overrides
           const w = params.get('watch');
           applyWatch(w === null ? !row : w !== '0');
-          placePop();
+          const pad = getComputedStyle(document.querySelector('.stage'));
+          let roomH = H - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+          const panelW = row ? Math.round(Math.max(280, Math.min(380, W * .42))) : 0;
+          root.style.setProperty('--panel-w', `${panelW}px`);
+          let room = row ? W - panelW - 44 - 24 : W - 24;
+          // On a phone, the words under it take their longest step's height, and the phone fits what's left
+          const under = S.watch && !row;
+          if (under) {
+            const h = tallest($('pDemo'));
+            root.style.setProperty('--under-h', `${h}px`);
+            roomH -= h + (parseFloat(pad.rowGap) || 0);
+          }
+          applyScale(Math.max(.4, Math.min(1, room / (393 + RING * 2), roomH / (852 + RING * 2))));
+          if (under) root.style.setProperty('--gutter', `${(W - (393 + RING * 2) * S.scale) / 2}px`);
           return;
         }
         // Opened on its own: phones get the framed, self-running version too
@@ -4871,9 +5103,16 @@
         const stacked = matchMedia('(max-width: 960px)').matches;
         const availH = stacked ? Infinity : window.innerHeight - 48;
         applyScale(Math.min(1, availH / (852 + RING * 2), (window.innerWidth - 32) / (393 + RING * 2)));
-        placePop();
       }
       window.addEventListener('resize', fit);
+      document.fonts?.ready.then(fit);                 // the words' heights, measured again in their own font
+      document.fonts?.addEventListener?.('loadingdone', fit);
+      // On a phone, should the step's words ever run taller than the room they were measured for (a font landing
+      // late), it's measured again, so they're never cut off at the frame's foot
+      if (EMBED && 'ResizeObserver' in window) new ResizeObserver(() => {
+        const under = root.classList.contains('watch') && !root.classList.contains('row');
+        if (under && $('pDemo').offsetHeight > parseFloat(root.style.getPropertyValue('--under-h')) + .5) fit();
+      }).observe($('pDemo'));
 
       // ════════════════════════════════════════════════════════════
       // INIT

@@ -20,7 +20,8 @@ const KeepThisVibe = () => {
         src="/prototypes/keep-this-vibe/index.html"
         title="Keep This Vibe, a working prototype of the feature"
         channel="kv-proto"
-        caption="A concept for Spotify’s DJ, run on the model in this post. Not affiliated with Spotify."
+        caption="A concept for locking the vibe on Spotify’s DJ."
+        watchNote="Interactable Prototype available on Desktop"
       />
 
       <Section className="mb-4">

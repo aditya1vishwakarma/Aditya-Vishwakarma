@@ -22,6 +22,18 @@ export const LEAD_STYLE = {
   '--lead-stacked': `max(${LEAST}, calc(var(--pane-h) - ${HEAD_TOP} - ${HEAD_ROW} - ${HEAD_BOTTOM} - ${PEEK.stacked}))`,
 } as React.CSSProperties;
 
+/**
+ * A prototype that only plays itself (on a phone) shows less of the piece under it, stacked: its own words, under the
+ * phone, are what's read there, and the phone is given the room. The rest of the piece is still a scroll away.
+ */
+const PEEK_WATCHING = '40px';
+
+/** Its height for a prototype that only plays itself: `LEAD_STYLE`, with less of the piece showing under it. */
+export const LEAD_STYLE_WATCHING = {
+  ...LEAD_STYLE,
+  '--lead-stacked': `max(${LEAST}, calc(var(--pane-h) - ${HEAD_TOP} - ${HEAD_ROW} - ${HEAD_BOTTOM} - ${PEEK_WATCHING}))`,
+} as React.CSSProperties;
+
 /** Its width, out to the margins (or the glass's edges), and the space under it before the words. */
 export const LEAD_CLASS =
   'mb-6 [--lead-h:var(--lead-stacked)] split:[--lead-h:var(--lead-split)] mx-[calc((var(--text)_-_100cqi)/2_-_var(--pad-x))] split:mx-[calc((var(--text)_-_100cqi)/2_+_var(--gutter))]';

@@ -12,6 +12,11 @@ const SIZES = { split: { least: 12, most: 184 }, stacked: { least: 36, most: 120
 const WORD_LINES = 2;
 /** Stacked, the title and the line under it take no more than this share of the glass's height. */
 const STACKED_SHARE = 0.5;
+/**
+ * Stacked, the most lines the whole title takes: two, so it leaves the room under it to what's read. A long title (a
+ * sentence) that two lines would set smaller than `floor` takes three instead.
+ */
+const STACKED_LINES = { most: 2, long: 3, floor: 48 };
 
 interface Refs {
   /** The title and its line under it, together: given `--title`, the title's size, which the line takes its own from. */
@@ -27,7 +32,8 @@ interface Refs {
 /**
  * Sizes a piece's title: the largest at which no word breaks over more than two lines, nor runs past the column
  * where it can't be hyphenated, and the title and the line under it fit their room — split in two, all the column
- * has left, so it never scrolls; stacked, half the glass's height.
+ * has left, so it never scrolls; stacked, half the glass's height, and the title no more than two lines (three for a
+ * long one).
  *
  * Worked out before the card is first drawn — it's made at the width it will have, while the glass is still on its
  * way — and again only as the column changes size or the fonts land, never as the glass moves.
@@ -56,26 +62,36 @@ export const useFitTitle = ({ block, heading, room, column }: Refs, deps: unknow
         for (const r of Array.from(w.getClientRects())) if (r.width > 0 && !tops.some((t) => Math.abs(t - r.top) < 2)) tops.push(r.top);
         return tops.length;
       };
-      // Untransformed sizes for what's measured (the card may be tipped as it comes in); a word's lines are counted.
-      const fits = (px: number) => {
+      // The lines the whole title lies on, gathered the same way from all its words.
+      const titleLines = () => {
+        const tops: number[] = [];
+        for (const w of words) for (const r of Array.from(w.getClientRects())) if (r.width > 0 && !tops.some((t) => Math.abs(t - r.top) < 2)) tops.push(r.top);
+        return tops.length;
+      };
+      // Untransformed sizes for what's measured (the card may be tipped as it comes in); a word's lines are counted,
+      // and stacked, the title's.
+      const fits = (px: number, lines: number) => {
         set(px);
         if (h.scrollWidth > h.clientWidth + 0.5) return false;
         if (words.some((w) => linesOf(w) > WORD_LINES)) return false;
+        if (titleLines() > lines) return false;
         return b.offsetHeight <= roomFor;
       };
-
-      let size = least;
-      if (fits(most)) size = most;
-      else if (fits(least)) {
+      const largest = (lines: number) => {
+        if (fits(most, lines)) return most;
+        if (!fits(least, lines)) return least;
         let lo = least;
         let hi = most;
         while (hi - lo > 1) {
           const mid = (lo + hi) >> 1;
-          if (fits(mid)) lo = mid;
+          if (fits(mid, lines)) lo = mid;
           else hi = mid;
         }
-        size = lo;
-      }
+        return lo;
+      };
+
+      let size = largest(split ? Infinity : STACKED_LINES.most);
+      if (!split && size < STACKED_LINES.floor) size = largest(STACKED_LINES.long);
       set(size);
     };
 

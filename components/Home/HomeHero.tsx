@@ -191,10 +191,15 @@ type Stage = 'waiting' | 'in' | 'done';
 
 /** From the type starting to come in until the title's last line is up (home.css), and a moment. */
 const REVEAL_MS = 1800;
-/** The scene's been up this long before the nav and the controls follow it: most of its fade (home.css). */
+/**
+ * From the type starting to come in until the name's up — its last line, in at 0.15s, most of the way through its fade
+ * (home.css) — when the nav follows it: the page can be got around while the rest is still coming.
+ */
+const NAV_AFTER_NAME_MS = 1000;
+/** The scene's been up this long before the controls follow it: most of its fade (home.css). */
 const SCENE_UP_MS = 1000;
-/** The nav and the controls wait no longer than this after the type starts, for a scene that's slow or never comes. */
-const NAV_LATEST_MS = 4000;
+/** The controls wait no longer than this after the type starts, for a scene that's slow or never comes. */
+const CONTROLS_LATEST_MS = 4000;
 
 /**
  * The name and the title's face, in: Switzer, asked for outright. `document.fonts.ready` alone settles before the page
@@ -392,7 +397,13 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
     if (!typeIn) return;
-    const timer = window.setTimeout(() => setGaveUp(true), NAV_LATEST_MS);
+    const timer = window.setTimeout(() => setGaveUp(true), CONTROLS_LATEST_MS);
+    return () => window.clearTimeout(timer);
+  }, [typeIn]);
+  const [nameUp, setNameUp] = useState(false);
+  useEffect(() => {
+    if (!typeIn) return;
+    const timer = window.setTimeout(() => setNameUp(true), NAV_AFTER_NAME_MS);
     return () => window.clearTimeout(timer);
   }, [typeIn]);
   const [sceneUp, setSceneUp] = useState(false);
@@ -436,11 +447,13 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   }, [edges.top]);
   const layoutOf =section ? (piece ? 'piece' : reading ? 'view' : `select:${section.id}`) : 'home';
 
-  // The nav and the controls come on after the title and the tree, or at once with a pane open, which needs them.
-  const [chromeIn, setChromeIn] = useState(false);
+  // The controls come on after the title and the tree, which they act on; the nav, as soon as the name's up, to show the
+  // page can be got around while the rest is still loading. Both at once with a pane open, which needs them.
+  const [controlsIn, setControlsIn] = useState(false);
   useEffect(() => {
-    if (section || gaveUp || (stage === 'done' && sceneUp)) setChromeIn(true);
+    if (section || gaveUp || (stage === 'done' && sceneUp)) setControlsIn(true);
   }, [section, gaveUp, stage, sceneUp]);
+  const navIn = nameUp || controlsIn;
   // The controls leave whenever a pane opens. Their entrance is for arriving on the page, not for each pane closed.
   const paneSeen = useRef(false);
   paneSeen.current ||= !!section;
@@ -741,7 +754,7 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
               </PaneMeasure>
             ))}
 
-          {controls && route.mode === 'home' && <Controls margin={margin} compact={compact} onGust={gust} onSeason={swapSeason} className={!chromeIn ? 'invisible' : paneSeen.current ? '' : 'hero-nav-in'} />}
+          {controls && route.mode === 'home' && <Controls margin={margin} compact={compact} onGust={gust} onSeason={swapSeason} className={!controlsIn ? 'invisible' : paneSeen.current ? '' : 'hero-nav-in'} />}
 
           <Navbar
             items={NAV_ITEMS}
@@ -753,7 +766,7 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
             margin={margin}
             compact={compact}
             away={reading}
-            className={chromeIn ? 'hero-nav-in' : 'invisible'}
+            className={navIn ? 'hero-nav-in' : 'invisible'}
           />
         </>
       )}

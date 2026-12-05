@@ -1,7 +1,7 @@
 import React from 'react';
 import WritingLayout from '../../components/Writing/WritingLayout';
 import * as Prose from '../../components/Writing/Prose';
-const { Section, Lead, P, H2, Bold, List, ListItem, Img, MediaGallery } = Prose;
+const { Section, Lead, P, H2, Bold, List, ListItem, Img, MediaGallery, Related } = Prose;
 
 const AppIconDesign = () => {
   return (
@@ -105,17 +105,29 @@ const AppIconDesign = () => {
           I evolved the icon from using the exact shape of Geisel to a more 'clean' version for the icon, and that's how the current shape came to be.
         </P>
 
-        {/* Paste CDN links into `items`. Each entry: { src, alt, caption? } */}
+        {/* Paste CDN links into `items`. Each entry: { src, alt, caption? }
+            One row of three: the middle one's wide (1474×764), so it's given a square frame to sit with the other two,
+            whole on the gallery's mat. Without `ratio`, it'd split the set into three rows of one. */}
         <MediaGallery
           bleed="wide"
           items={[
-            { src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/Slant%20Building.avif', alt: 'Final Placemarks icon' },
-            {src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/Perchnoperch.avif', alt: 'Sketch of the final icon shape' },
-            { src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/finalicon.avif', alt: 'Final Placemarks icon variant' },
+            { src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/Slant%20Building.avif', alt: 'Final Placemarks icon', ratio: 1 },
+            { src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/Perchnoperch.avif', alt: 'Sketch of the final icon shape', ratio: 1 },
+            { src: 'https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/final_icons.png', alt: 'Final Placemarks icon variants', ratio: 1 },
           ]}
           caption="The final Placemarks icon set."
         />
       </Section>
+
+      {/* The line under its name is what's written between the tags. Leave none and it's Placemarks' description
+          in constants.ts. The banner's 1600 × 900. */}
+      <Related
+        to="/works/placemarks"
+        image="https://images.adityavishwakarma.com/projecthumbnails/Placemarks%20Banner.avif"
+        ratio={16 / 9}
+      >
+        An iOS app that lets you photograph, classify, & curate buildings you find interesting. Uses iOS native platform frameworks only!
+      </Related>
     </WritingLayout>
   );
 };

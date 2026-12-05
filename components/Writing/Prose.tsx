@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
-import { ArrowUp, ChevronDown } from 'lucide-react';
+import { ArrowRight, ArrowUp, ChevronDown } from 'lucide-react';
 import OptimizedImage from '../UI/OptimizedImage';
+import { pieceAt } from './pieces';
 
 // ─── Shared Types ────────────────────────────────────────────────
 
@@ -193,6 +194,67 @@ export const Video: React.FC<VideoProps> = ({
 
 export { MediaGallery } from './Gallery';
 export type { MediaItem } from './Gallery';
+
+// ─── Links ───────────────────────────────────────────────────────
+
+interface RelatedProps {
+  /** The piece's address, as in `routes.tsx` (`/blog/app-icon-design`). Its title is read from its entry in `constants.ts`. */
+  to: string;
+  /** A picture of it, shown whole and on nothing: an app icon keeps its own shape, a banner its own. */
+  image: string;
+  /** The picture's shape, width over height (`16 / 9`), so its room is held before it's loaded. Square if not given. */
+  ratio?: number;
+  /** What it's about, in a line or two: the line on its entry (a project's `description`, a post's `excerpt`) if not given. */
+  children?: React.ReactNode;
+  /** In place of the title on its entry. */
+  title?: string;
+  className?: string;
+}
+
+/**
+ * Another piece this one leads on to, at its end: its picture, its name and a line about it, and an arrow, on the
+ * gallery's faint mat. A link within the site, so the page follows it (`HomeHero`) and the piece slides in, as from a
+ * list. Pointed at or focused, it turns over onto charcoal, as the pieces either side do (`TURNED` in
+ * WritingLayout.tsx): the same kind of link. Its picture and mat set it apart from them, as reading on rather than
+ * the next in the list.
+ */
+export const Related: React.FC<RelatedProps> = ({ to, image, ratio = 1, title, children, className = '' }) => {
+  const piece = pieceAt(to);
+  const name = title ?? piece?.entry.title;
+  const line = children ?? (piece?.kind === 'work' ? piece.entry.description : piece?.entry.excerpt);
+  // Wide as the gallery counts it. On a phone, one beside the words would leave them a sliver, so it's across the top.
+  const wide = ratio > 1.25;
+  return (
+    <a
+      href={`#${to}`}
+      className={`group mb-6 mt-10 flex items-center gap-4 bg-charcoal/5 p-4 transition-colors duration-300 roomy:hover:bg-charcoal focus-visible:bg-charcoal focus-visible:outline-none md:gap-6 md:p-5 ${wide ? 'flex-wrap md:flex-nowrap' : ''} ${className}`}
+    >
+      {/* Its name says what it is, so the picture's left unread. As tall as an icon, and as wide as its shape. */}
+      <img
+        src={image}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        style={{ aspectRatio: ratio }}
+        className={`shrink-0 object-contain md:h-20 md:w-auto ${wide ? 'h-auto w-full' : 'h-16 w-auto'}`}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[clamp(20px,1.5vw,25px)] font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 roomy:group-hover:text-background group-focus-visible:text-background">
+          {name}
+        </span>
+        <span className="mt-1 block text-[16px] font-normal leading-[1.4] text-charcoal/75 transition-colors duration-300 roomy:group-hover:text-background/75 group-focus-visible:text-background/75">
+          {line}
+        </span>
+      </span>
+      <ArrowRight
+        size={18}
+        strokeWidth={1.75}
+        aria-hidden="true"
+        className="shrink-0 text-charcoal/75 transition-[transform,color] duration-300 roomy:group-hover:translate-x-1 roomy:group-hover:text-background group-focus-visible:text-background"
+      />
+    </a>
+  );
+};
 
 // ─── Utility ─────────────────────────────────────────────────────
 

@@ -2,7 +2,7 @@ import React from 'react';
 import WritingLayout from '../../components/Writing/WritingLayout';
 import * as Prose from '../../components/Writing/Prose';
 import JourneyDiagram from './placemarks/JourneyDiagram';
-const { Section, Lead, P, H2, H3, Bold, List, ListItem, Img, MediaGallery, Divider } = Prose;
+const { Section, Lead, P, H2, H3, Bold, List, ListItem, Img, MediaGallery, Divider, Related } = Prose;
 
 const Placemarks = () => {
   return (
@@ -160,6 +160,13 @@ const Placemarks = () => {
           <ListItem>Search: More natural language search</ListItem>
         </List>
       </Section>
+
+      <Related
+        to="/blog/app-icon-design"
+        image="https://images.adityavishwakarma.com/Blog%20Post%20Assets/Icon%20Design%20Assets/bold-iOS-Default-1024x1024%401x.png"
+      >
+        How I designed my first app icon. Iterating on concepts to final icon.
+      </Related>
     </WritingLayout>
   );
 };
