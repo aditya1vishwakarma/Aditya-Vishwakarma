@@ -25,10 +25,13 @@
     --color-moss: #3F6D0D;
     --color-moss-light: #4A7A15;
 
-    --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    /* What's read, everywhere: Switzer (index.html), with the system's grotesques behind it while it loads. */
+    --font-sans: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-serif: "Newsreader", serif;
-    /* The pieces' one face, from Fontshare: as near as there is to Suisse Int'l (index.html). */
+    /* Switzer by name, from Fontshare: as near as there is to Suisse Int'l (index.html). */
     --font-switzer: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    /* The headings and the home page's name: Clash Grotesk, from Fontshare (index.html), over Switzer's body. */
+    --font-heading: "Clash Grotesk", "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
     --radius-squircle: 24px;
 
@@ -42,11 +45,13 @@
 
 /* The site's glass: its tint, its rim, and the thickening veil over it to read on. */
 :root {
-    --glass-tint: rgba(251, 250, 248, 0.60);
-    /* The pills that sit on the sky, the nav's and the controls': by day, the same glass. */
+    /* The panes' frost: the site's off-white (#FBFAF8) at 84%. */
+    --glass-tint: rgba(251, 250, 248, 0.84);
+    /* The pills that sit on the sky, the nav's and the controls': by day, the same cream, thinner than the panes'. */
     --glass-pill-tint: rgba(251, 250, 248, 0.60);
     --glass-edge: inset 0 1px 1px rgba(255,255,255,0.55), inset 0 0 0 1px rgba(255,255,255,0.14), inset 0 -12px 26px -20px rgba(0,0,0,0.22);
-    --glass-veil: rgba(251, 250, 248, 0.85);
+    /* Over the tint, as a piece opens: 94% solid in all, the scene a 6% glimmer through it. */
+    --glass-veil: rgba(251, 250, 248, 0.62);
     --glass-fade: rgba(251, 250, 248, 0.55);
     --glass-fade-end: rgba(251, 250, 248, 0);
     /* The lights in a piece's floor plan (FloorPlan.tsx), on in the rooms the reader's walked through: lamplight. */
@@ -64,12 +69,14 @@
     --color-moss-light: #A8D56B;
     --color-wash: #6B7585;
 
-    --glass-tint: rgba(38, 42, 49, 0.62);
+    /* The day's thickening, by night: as little of the scene through the slate as through the cream, 15% to the
+       day's 16% (it was 38% to 40%). */
+    --glass-tint: rgba(38, 42, 49, 0.85);
     /* At night the slate would sink into the dark sky. The day's cream frost instead, thinner, so the pills stand
        off the night sky by as much as they do off the day's: a step of 0.137 in OKLCH lightness either way. */
     --glass-pill-tint: rgba(251, 250, 248, 0.16);
     --glass-edge: inset 0 1px 1px rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 -12px 26px -20px rgba(0,0,0,0.45);
-    --glass-veil: rgba(44, 49, 56, 0.84);
+    --glass-veil: rgba(44, 49, 56, 0.59);
     --glass-fade: rgba(44, 49, 56, 0.55);
     --glass-fade-end: rgba(44, 49, 56, 0);
     /* The day's step from the glass, at night: +0.049 in OKLCH lightness and +0.034 in chroma, at the same amber (87°),

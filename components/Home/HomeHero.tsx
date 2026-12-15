@@ -5,19 +5,21 @@ import type { MapleHandle } from '../Maple/MapleScene';
 import { seasonOf, type Season } from '../Maple/mapleConfig';
 import LoadGuard from '../UI/LoadGuard';
 import Navbar, { navBottom, navGap, navPlace } from '../Layout/Navbar';
+import SectionStack from './SectionStack';
 import { useSafeArea, type Insets } from './safeArea';
 import { MOBILE_MAX, isCompact } from '../../constants';
-import SectionPane, { PaneMeasure, VEIL_MS, railRoom, type PaneBox, type PaneCard } from './SectionPane';
-import { PiecePath } from '../Writing/pieces';
-import TextHaze from './TextHaze';
+import SectionPane, { VEIL_MS, railRoom, rectOf, type PaneBox, type PaneCard, type PaneClose, type Rect } from './SectionPane';
+import SectionRoom, { roomColumn, treePlace } from './SectionRoom';
+import NameFlight, { flightEnd, type Flight, type FlightEnd } from './NameFlight';
+import { PiecePath, pieceColumn } from '../Writing/pieces';
+import { useSplit } from './touch';
 import Controls from './Controls';
+import MediaCursor from '../UI/MediaCursor';
 import { usePaintTheme, useTheme } from './theme';
 import {
   AboutSection,
   ContactSection,
-  PHOTOS_CAPTION,
   PhotoPiece,
-  PhotosSection,
   WRITING_CAPTION,
   WorkSection,
   WritingSection,
@@ -37,18 +39,20 @@ const SceneCanvas = lazy(() => scene);
 /**
  * The site, all on one page: the maple scene filling the screen, beneath
  * everything else, with the name and the title set over it on the page's
- * grid and the nav in the top right corner. Everything else opens in the
- * pane, and the address says what it shows (routes.tsx):
+ * grid and the sections stacked in the top right corner (SectionStack.tsx).
+ * Everything else opens in the pane, and the address says what it shows
+ * (routes.tsx):
  *
  * - home: nothing, just the scene, the name and the title;
- * - a section's list, chosen from the nav, in a frosted pane over the right
- *   of the scene: the camera draws back and slides over so the tree stays in
- *   view beside it, the wind settles to a sway, and the name and the title
- *   step away until it's closed;
- * - a piece open to read, chosen from a list, or a list opened out to fill
- *   the screen: the pane fills it inside the reading margins and thickens to
- *   nearly solid, the nav goes up out of the way, and the scene, covered,
- *   stops drawing until it's back in view.
+ * - a section, chosen from the stack: on a desktop or a tablet, its room
+ *   (SectionRoom.tsx), across the whole screen — the sections' names and the
+ *   tree in a column at the left, the camera drawn back so the tree stands
+ *   small in it, the air stilled and the scene a still picture; the section's
+ *   list on the pane's frost beside it. On a phone, its list on a pane that
+ *   fills the screen. The name and the title step away until it's closed;
+ * - a piece or a photo open to read, chosen from a list: on the pane, over the
+ *   room, filling the screen, thickened to nearly solid; the nav goes up out of
+ *   the way, and the scene, covered, stops drawing until it's back in view.
  *
  * The order on arrival: the meadow, painted by index.html before anything has
  * loaded (keep its colours with MEADOW's below); the name, then the title; the
@@ -60,22 +64,6 @@ const SceneCanvas = lazy(() => scene);
 const MARGIN = { wide: 36, compact: 24 };
 /** Reading, the pane comes nearer the edges, for the room: on a phone, as near as its pane already is. */
 const READING_MARGIN = 18;
-
-/**
- * What the type stands on, for contrast with the picture: a haze behind each
- * block — the scene blurred and darkened a touch, in the shape of the text —
- * and a soft shadow hugging the letters themselves.
- *
- * Measured against the scene glyph by glyph (WCAG 2.2): the name and the
- * title are large text and want 3:1, which the name meets on 99% of its
- * letters' pixels and the title on all of them, in calm air and in a gust.
- * Set smaller than 24px — on a phone, or a smaller screen — the title is
- * small text, wanting 4.5:1, so it gets a deeper haze and a tighter shadow:
- * 97% of it meets 4.5:1, and all of it 3:1.
- */
-const HAZE = { blur: '24px', tint: 'rgba(16, 32, 20, 0.15)', phoneTitle: 'rgba(16, 32, 20, 0.25)' };
-const NAME_SHADOW = '0 0 0.22em rgba(16, 32, 20, 0.46), 0 0.014em 0.055em rgba(16, 32, 20, 0.5)';
-const TITLE_SHADOW = { wide: '0 0 14px rgba(16, 32, 20, 0.55), 0 1px 3px rgba(16, 32, 20, 0.6)', compact: '0 0 8px rgba(16, 32, 20, 0.72), 0 1px 2px rgba(16, 32, 20, 0.85)' };
 
 /** Painted behind the scene until it has drawn: its sky, its horizon, its grass. */
 const MEADOW = 'linear-gradient(180deg, #4FADE8 0%, #73BDEC 30%, #A6D4EE 49%, #A9CDB9 52%, #9CC86A 60%, #8ABE5A 100%)';
@@ -107,48 +95,27 @@ const EDGES = {
   },
 };
 
-/** How much a section has to show, and so how wide its pane is. */
-type PaneSize = 'wide' | 'medium' | 'narrow';
-
 /**
- * About's share of the screen's width: the least at which it fits without a scroll on a laptop (1512×860) and a
- * desktop (1920×1080), its photo at a natural size — no more than half again as tall as it's wide. Narrower, and its
- * lines run on until it scrolls; at a third of the screen it still runs 50px over on a laptop.
- */
-const ABOUT_SHARE = 0.41;
-/** The screen a share is worked out for, at the least: a laptop's, 1512px wide. About is never narrower than 620px. */
-const SHARE_LEAST = 1512;
-
-/** Writing's pane, only as tall as its list, stays wide enough to hold its own on a big screen: a third of a 27". */
-const WRITING_MOST = { width: 880 };
-
-/**
- * Each section's pane: its name and a line about it, how wide (a share of the screen's, where its size's own rule
- * won't do; and, for one that has a ceiling, the most it grows to), whether it's only as tall as what's on it
- * (`fits`), and whether it can be opened out to fill the screen — only those with plenty to look at.
+ * Each section: its name in the nav, and its list's name and a line about it. In a room, About and Contact go
+ * without the list's name (`roomTitle`): the column's lit name says where the reader is, and their first lines are
+ * their own.
  *
- * A pane that `fits` is as tall as its whole list, up to the screen's room, then scrolls. Writing's is as tall as
- * every post, whichever category is chosen, so choosing one never moves the glass under the reader's finger.
+ * Photos isn't a section of its own any more: its photos are About's, under their heading, and its address
+ * (`/photos`) opens About on them (`AboutSection`).
  */
 const SECTIONS: {
-  id: SectionId;
+  id: Exclude<SectionId, 'photos'>;
   label: string;
   title: string;
+  roomTitle: boolean;
   caption?: React.ReactNode;
-  size: PaneSize;
-  share?: number;
-  most?: { width: number; height?: number };
-  fits?: boolean;
-  expandable: boolean;
   Content: React.FC;
 }[] = [
-  { id: 'about', label: 'About', title: 'About', size: 'medium', share: ABOUT_SHARE, fits: true, expandable: false, Content: AboutSection },
-  { id: 'work', label: 'Work', title: 'Selected Works', size: 'wide', expandable: true, Content: WorkSection },
-  { id: 'writing', label: 'Blog', title: 'Writing', caption: WRITING_CAPTION, size: 'medium', most: WRITING_MOST, fits: true, expandable: false, Content: WritingSection },
-  { id: 'photos', label: 'Photos', title: 'Photos', caption: PHOTOS_CAPTION, size: 'wide', expandable: true, Content: PhotosSection },
-  { id: 'contact', label: 'Contact', title: 'Contact', size: 'narrow', fits: true, expandable: false, Content: ContactSection },
+  { id: 'about', label: 'About', title: 'About', roomTitle: false, Content: AboutSection },
+  { id: 'work', label: 'Work', title: 'Selected Works', roomTitle: true, Content: WorkSection },
+  { id: 'writing', label: 'Blog', title: 'Writing', roomTitle: true, caption: WRITING_CAPTION, Content: WritingSection },
+  { id: 'contact', label: 'Contact', title: 'Contact', roomTitle: false, Content: ContactSection },
 ];
-type Section = (typeof SECTIONS)[number];
 
 const NAV_ITEMS = SECTIONS.map(({ id, label }) => ({ id, label }));
 
@@ -162,17 +129,6 @@ const WORK_PARTS = [
   { id: 'selected', label: 'Selected' },
   { id: 'unselected', label: 'Un-Selected' },
 ];
-
-/**
- * A heavy section takes two thirds of the screen's width; the others less. A narrow one widens a little on a big
- * screen (a fifth of it, up to 520px), so it never reads as a sliver. Never more than fits `inset` in from either side.
- */
-const paneWidth = (size: PaneSize, width: number, inset: number) => {
-  const most = width - 2 * inset;
-  if (size === 'wide') return Math.min(most, 0.66 * width);
-  if (size === 'medium') return Math.min(most, Math.max(460, 0.46 * width));
-  return Math.min(most, Math.max(420, Math.min(520, 0.2 * width)));
-};
 
 const useViewport = () => {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -202,11 +158,12 @@ const SCENE_UP_MS = 1000;
 const CONTROLS_LATEST_MS = 4000;
 
 /**
- * The name and the title's face, in: Switzer, asked for outright. `document.fonts.ready` alone settles before the page
- * has asked for it, so the type would come in in Helvetica and change. A face that fails settles it all the same.
+ * The name's face, in: Clash Grotesk (and Switzer, the title's, should it come back), asked for outright.
+ * `document.fonts.ready` alone settles before the page has asked for them, so the type would come in in Helvetica
+ * and change. A face that fails settles it all the same.
  */
 const heroFonts = () =>
-  Promise.all([document.fonts?.load('500 1em Switzer'), document.fonts?.ready]).then(
+  Promise.all([document.fonts?.load('500 1em "Clash Grotesk"'), document.fonts?.load('500 1em Switzer'), document.fonts?.ready]).then(
     () => undefined,
     () => undefined,
   );
@@ -228,40 +185,38 @@ type Delay = React.CSSProperties & { '--delay': string };
 const delay = (s: number): Delay => ({ '--delay': `${s}s` });
 
 /**
- * The name at the bottom left and the title at the bottom right, their last
- * lines on one baseline a margin above the bottom of the screen. Real
- * baselines, read off the type, not the bottoms of their boxes. Where they'd
- * run into each other, both are set smaller, in proportion, until they fit
- * side by side (the title no smaller than 13px; the name gives way after
- * that). On a phone the title stands above the name instead, flush left, and
- * the name is set back to fit between the margins.
+ * The name at the bottom left, in capitals, its last line's baseline a margin
+ * above the bottom of the screen: a real baseline, read off the type, not the
+ * bottom of its box. It's set back to fit between the margins wherever it
+ * would run past them.
+ *
+ * The title (Product Manager, Based in San Francisco) is put away for now,
+ * commented out below. Brought back, it stands at the bottom right on the
+ * name's baseline; where the two would run into each other, both are set
+ * smaller, in proportion, until they fit side by side (the title no smaller
+ * than 13px; the name gives way after that). On a phone it stands above the
+ * name instead, flush left.
  */
-const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact: boolean; smallTitle: boolean; stage: Stage; viewport: string }> = ({
-  shown,
-  margin,
-  safe,
-  compact,
-  smallTitle,
-  stage,
-  viewport,
-}) => {
+const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact: boolean; viewport: string }> = ({ shown, margin, safe, compact, viewport }) => {
   const name = useRef<HTMLHeadingElement>(null);
   const title = useRef<HTMLParagraphElement>(null);
-  const [place, setPlace] = useState<{ name: number; title: number; nameFit: number; titleFit: number; small: boolean; key: string } | null>(null);
+  const [place, setPlace] = useState<{ name: number; title: number; nameFit: number; titleFit: number; key: string } | null>(null);
 
   useLayoutEffect(() => {
     let raf = 0;
     const measure = () => {
       const n = name.current;
+      // The title, if it's there (it's put away for now).
       const t = title.current;
-      if (!n || !t) return;
+      if (!n) return;
       // Each at its own size first (home.css), to see whether they fit side by side; then smaller, to fit.
       n.style.setProperty('--fit', '1');
-      t.style.setProperty('--fit', '1');
+      t?.style.setProperty('--fit', '1');
       let nameFit = 1;
       let titleFit = 1;
-      if (compact) {
-        // A phone: the name across the screen from margin to margin, its long line (Vishwakarma) ending on the right one.
+      if (compact || !t) {
+        // A phone, or the name alone: no wider than the room between the margins. On a phone it runs from margin to
+        // margin, its long line (Vishwakarma) ending on the right one.
         const room = window.innerWidth - 2 * margin - safe.left - safe.right;
         const nameWidth = n.getBoundingClientRect().width;
         if (nameWidth > room) {
@@ -284,11 +239,10 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
       const foot = margin + safe.bottom;
       const nameBottom = foot - belowBaseline(n);
       const nameBox = n.getBoundingClientRect();
-      const titleBox = t.getBoundingClientRect();
-      const titleBottom = compact ? nameBottom + nameBox.height + STACK_GAP : foot - belowBaseline(t);
-      const small = parseFloat(getComputedStyle(t).fontSize) < 24;
-      const key = `${viewport}:${nameBottom.toFixed(2)}:${titleBottom.toFixed(2)}:${nameBox.width.toFixed(1)}:${titleBox.width.toFixed(1)}`;
-      setPlace((p) => (p?.key === key ? p : { name: nameBottom, title: titleBottom, nameFit, titleFit, small, key }));
+      const titleWidth = t?.getBoundingClientRect().width ?? 0;
+      const titleBottom = !t ? foot : compact ? nameBottom + nameBox.height + STACK_GAP : foot - belowBaseline(t);
+      const key = `${viewport}:${nameBottom.toFixed(2)}:${titleBottom.toFixed(2)}:${nameBox.width.toFixed(1)}:${titleWidth.toFixed(1)}`;
+      setPlace((p) => (p?.key === key ? p : { name: nameBottom, title: titleBottom, nameFit, titleFit, key }));
     };
     measure();
     // Measured again once the fonts are in: until then the lines are set in whatever stood in for them.
@@ -298,15 +252,10 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
     return () => cancelAnimationFrame(raf);
   }, [margin, safe, compact, viewport]);
 
-  const hazeOn = shown && stage !== 'waiting';
-  // Under 24px, by its own measure or set smaller to fit, the title is small text.
-  const small = smallTitle || !!place?.small;
   return (
     <>
-      <TextHaze target={name} layout={place?.key ?? ''} on={hazeOn} tint={HAZE.tint} />
-      <TextHaze target={title} layout={place?.key ?? ''} on={hazeOn} tint={small ? HAZE.phoneTitle : HAZE.tint} />
       <h1 ref={name} className="hero-name" data-hero-text="name" data-shown={shown} style={{ bottom: place?.name ?? margin, '--fit': place?.nameFit ?? 1 } as React.CSSProperties}>
-        {/* Tracked in only a touch: any tighter and Aditya's t and y touch. */}
+        {/* In capitals (home.css), tracked in only a touch. */}
         <span data-line="" className="hero-reveal" style={{ letterSpacing: '-0.01em', ...delay(0) }}>
           Aditya
         </span>{' '}
@@ -315,8 +264,10 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
           <span className="hero-baseline" />
         </span>
       </h1>
+      {/* The title, put away for now: the name stands alone at the foot. Uncomment it to bring it back; the name makes
+          room for it again on its own (`measure`, above).
       <p ref={title} className="hero-title" data-hero-text="title" data-shown={shown}
-        style={{ bottom: place?.title ?? margin, '--fit': place?.titleFit ?? 1, '--hero-title-shadow': small ? TITLE_SHADOW.compact : TITLE_SHADOW.wide } as React.CSSProperties}
+        style={{ bottom: place?.title ?? margin, '--fit': place?.titleFit ?? 1 } as React.CSSProperties}
       >
         <span data-line="" className="hero-reveal" style={delay(0.45)}>
           Product Manager
@@ -326,6 +277,7 @@ const HeroText: React.FC<{ shown: boolean; margin: number; safe: Insets; compact
           <span className="hero-baseline" />
         </span>
       </p>
+      */}
     </>
   );
 };
@@ -353,8 +305,6 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   const compact = isCompact(width, height);
   const narrow = width < MOBILE_MAX;
   const margin = compact ? MARGIN.compact : MARGIN.wide;
-  // The title is set by the screen's shorter side (home.css), and under 24px it's small text.
-  const smallTitle = narrow || Math.min(width, height) * 0.028 < 24;
   const [season, setSeason] = useState<Season>(() => opening ?? seasonOf(new Date()));
   const own = useRef<MapleHandle | null>(null);
   const handle = given ?? own;
@@ -421,22 +371,16 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
     if (!found) navigate('/', { replace: true });
   }, [found, navigate]);
   const route = found ?? { mode: 'home' as const };
-  const section = route.mode === 'home' ? null : SECTIONS.find((s) => s.id === route.section) ?? null;
+  // The photos are About's, so their address, and each photo's, is About's too.
+  const sectionId = route.mode === 'home' ? null : route.section === 'photos' ? 'about' : route.section;
+  const section = SECTIONS.find((s) => s.id === sectionId) ?? null;
 
-  // A list opened out to fill the screen — the expanded view — is read like a piece. It's still so coming Back to it
-  // from what was opened from it; another section opens at its own size.
-  const [openedOut, setOpenedOut] = useState<SectionId | null>(null);
-  useEffect(() => setOpenedOut(null), [section?.id]);
-  const out = !!section?.expandable && openedOut === section.id;
-  const expanded = route.mode === 'select' && out;
-  const onExpand = useCallback(() => section && setOpenedOut(section.id), [section]);
-  // A photo opens in the pane it was chosen in: filling the screen from the expanded view, and from the list, in the
-  // list's own pane, so the glass doesn't change size for it.
-  const inPlace = route.mode === 'photo' && !out;
-  // Filling the screen inside the reading margin, the nav away: a piece, the expanded view, or a photo from it.
-  const reading = route.mode === 'view' || (route.mode === 'photo' && out) || expanded;
-  // A piece fills the screen, a layout of its own: going to one from the expanded view is a move, as from a list.
+  // Filling the screen, the nav away: a piece, or a photo, inside the reading margin.
+  const reading = route.mode === 'view' || route.mode === 'photo';
+  // A piece fills the screen edge to edge, a layout of its own.
   const piece = route.mode === 'view';
+  // On a desktop or a tablet, a section opens as a room, across the whole screen, and what's read opens over it.
+  const room = !compact && !!section;
   // What Safari's bars meet (EDGES): a piece's glass while one's open to read, the scene otherwise.
   const edges = EDGES[piece ? 'piece' : 'home'][dusk ? 'evening' : 'day'];
   // The page's own colour, behind the scene: Safari's to fall back on for its bars, and what shows past its edges.
@@ -445,7 +389,7 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
     roots.forEach((el) => (el.style.backgroundColor = edges.top));
     return () => roots.forEach((el) => (el.style.backgroundColor = ''));
   }, [edges.top]);
-  const layoutOf =section ? (piece ? 'piece' : reading ? 'view' : `select:${section.id}`) : 'home';
+  const layoutOf = section ? (piece ? 'piece' : reading ? 'view' : `select:${section.id}`) : 'home';
 
   // The controls come on after the title and the tree, which they act on; the nav, as soon as the name's up, to show the
   // page can be got around while the rest is still loading. Both at once with a pane open, which needs them.
@@ -466,22 +410,43 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
     if (typeof at === 'number') steps.current.set(at, location.pathname);
   }, [location]);
 
-  // A link within the site is the router's to follow, not the browser's: that way it counts the step, for Back.
+  // A link within the site is the router's to follow, not the browser's: that way the page stays as it is (the scene
+  // isn't loaded again) and it counts the step, for Back. A link to a file (an image, a prototype's page) or a
+  // download is the browser's. A photo's cell hands on where it is, for the photo to open out of it.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const link = (e.target as Element | null)?.closest?.('a[href^="#/"]');
+      const link = (e.target as Element | null)?.closest?.('a[href^="/"]:not([href^="//"]):not([download])');
       if (!link || (link.getAttribute('target') ?? '_self') !== '_self') return;
+      const to = link.getAttribute('href')!;
+      if (/\.[a-z0-9]+$/i.test(to.split(/[?#]/)[0])) return;
       e.preventDefault();
-      navigate(link.getAttribute('href')!.slice(1));
+      const from = link.hasAttribute('data-photo-cell') ? rectOf(link) : undefined;
+      navigate(to, from ? { state: { from } } : undefined);
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
   }, [navigate]);
 
+  // The section's word, flying between the home page's stack and a room's column (NameFlight.tsx): on a desktop or a
+  // tablet, and not with reduced motion. Coming, it's asked for as the word's pressed, and flown once the room's laid
+  // out its name to land on; going, as the room's put away.
+  const [flight, setFlight] = useState<Flight | null>(null);
+  const flyingIn = useRef<{ id: string; stack: FlightEnd } | null>(null);
+  const flies = !compact && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
   // Whatever had the focus when the first pane opened, to hand it back once they're all closed.
   const opener = useRef<HTMLElement | null>(null);
-  const close = useCallback(() => navigate('/'), [navigate]);
+  const close = useCallback(() => {
+    // From a room, its lit name flies home to its place in the stack.
+    const from = room && route.mode === 'select' && flies && section ? document.querySelector<HTMLElement>('.room-name[aria-current] .room-name-word') : null;
+    const to = section ? document.querySelector(`[data-stack-word="${section.id}"]`) : null;
+    if (from && to && section) {
+      setFlight({ id: section.id, label: section.label, way: 'out', stack: flightEnd(to), room: flightEnd(from) });
+      from.style.visibility = 'hidden';
+    }
+    navigate('/');
+  }, [navigate, room, route.mode, flies, section]);
   useEffect(() => {
     if (section) return;
     opener.current?.focus({ preventScroll: true });
@@ -490,10 +455,15 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
   const choose = useCallback(
     (id: string) => {
       if (route.mode === 'select' && route.section === id) return close();
-      if (!section) opener.current = document.activeElement as HTMLElement | null;
+      if (!section) {
+        opener.current = document.activeElement as HTMLElement | null;
+        // From home, the word pressed is the one that flies into the room's column.
+        const word = flies ? document.querySelector(`[data-stack-word="${id}"]`) : null;
+        if (word) flyingIn.current = { id, stack: flightEnd(word) };
+      }
       navigate(SECTION_PATHS[id as SectionId]);
     },
-    [route, section, close, navigate],
+    [route, section, close, navigate, flies],
   );
   // The page's keys: G a gust, S the other season, and W, P and B open Work, Photos and the blog, as the nav does.
   // Not while typing, nor with a modifier held. The music has no key, so a stray press never starts it: it's only
@@ -513,12 +483,14 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
 
   const back = useCallback(() => {
     if (!section) return;
-    if (expanded) return setOpenedOut(null);
-    const list = SECTION_PATHS[section.id];
+    // From a piece, to its list; from a photo, to About's photos — through the history, if that's where the reader
+    // came from, so About is just as they left it.
+    const list = route.mode === 'photo' ? SECTION_PATHS.photos : SECTION_PATHS[section.id];
+    const from = route.mode === 'photo' ? [SECTION_PATHS.photos, SECTION_PATHS.about] : [list];
     const at = window.history.state?.idx;
-    if (typeof at === 'number' && steps.current.get(at - 1) === list) navigate(-1);
+    if (typeof at === 'number' && from.includes(steps.current.get(at - 1) ?? '')) navigate(-1);
     else navigate(list, { replace: true });
-  }, [section, expanded, navigate]);
+  }, [section, route.mode, navigate]);
 
   // Once the scene has drawn and the page is idle, what the sections will want, so they open full. On a connection
   // that's neither slow nor saving data: the code of the pieces and the museum; and on a wide screen, the gallery's
@@ -545,81 +517,119 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
     const timer = setTimeout(fetchAhead, 2500);
     return () => clearTimeout(timer);
   }, [settledIn, compact]);
-  // Work's pictures, about 470 KB, load only as Work is pointed at or opened.
-  const onIntent = useCallback((id: string) => {
-    if (id === 'photos') prefetchPhotos();
-    if (id === 'work') prefetchWork();
-  }, []);
+  // Work's pictures, about 470 KB, load only as Work is pointed at or opened. About's, and on a wide screen the
+  // gallery's previews, a press away from it, as About is.
+  const onIntent = useCallback(
+    (id: string) => {
+      if (id === 'about') {
+        prefetchAbout();
+        if (!compact) prefetchPhotos();
+      }
+      if (id === 'work') prefetchWork();
+    },
+    [compact],
+  );
 
-  // Escape goes up a step: from a piece, a photo or the expanded view to the list; from a list to home.
+  // Escape goes up a step: from a piece or a photo to its list; from a list to home.
   useEffect(() => {
     if (!section) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (reading || inPlace) back();
+      if (reading) back();
       else close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [section, reading, inPlace, back, close]);
+  }, [section, reading, back, close]);
 
   // Reading, the scene is covered: once the glass has thickened over it, it stops drawing until it's back in view.
-  // Looking at a photo in the list's pane, it pauses too, for as long as the photo's up.
-  const still = reading || inPlace;
+  // A room under it is covered too, and isn't drawn either.
   const [covered, setCovered] = useState(false);
   useEffect(() => {
-    if (!still) {
+    if (!reading) {
       setCovered(false);
       return;
     }
-    const timer = window.setTimeout(() => setCovered(true), VEIL_MS);
+    // Once the glass has thickened, and a piece opening out of a room's column has landed over it.
+    const timer = window.setTimeout(() => setCovered(true), VEIL_MS + 60);
     return () => window.clearTimeout(timer);
-  }, [still]);
+  }, [reading]);
 
-  // How tall each list that `fits` needs its glass, measured unseen at the width its glass will have (`PaneMeasure`).
-  const [fitted, setFitted] = useState<Partial<Record<SectionId, number>>>({});
-  const onFitted = useMemo(
-    () =>
-      Object.fromEntries(
-        SECTIONS.filter((s) => s.fits).map((s) => [s.id, (h: number) => setFitted((f) => (f[s.id] === h ? f : { ...f, [s.id]: h }))]),
-      ) as Partial<Record<SectionId, (h: number) => void>>,
-    [],
-  );
+  // Where the reader came from, as each step's taken: a piece opened from a room's list opens out of its column.
+  const split = useSplit();
+  const lastRoute = useRef(route);
+  const cameFrom = useMemo(() => lastRoute.current, [location.key]);
+  useEffect(() => {
+    lastRoute.current = route;
+  });
+  const outOfColumn = route.mode === 'view' && room && split && cameFrom.mode === 'select';
 
-  // A list's pane sits below the nav, its edges where the nav's right edge does, on the margin: two thirds of the
-  // screen for a heavy section, less for the others. To read, it fills the screen inside the reading margin. A
-  // phone's fills the screen either way.
+  // A phone's list fills the screen, below its menu button; anything read fills it inside the reading margin, and a
+  // piece edge to edge. On a desktop the pane is only for what's read, over the room.
   const edge = navPlace(margin, compact).right;
   const below = navBottom(margin, compact, safe) + navGap(compact);
+  // How wide the sections' stack is (`SectionStack`), for a phone's controls to stop short of it.
+  const [stackWidth, setStackWidth] = useState(0);
   const near = compact ? edge : READING_MARGIN;
-  // Work's rail of its parts gets room of its own. On a desktop its pane is that much wider, so the list keeps its
-  // width; a phone's pane fills the screen, so there the list gives the room up.
+  // Work's rail of its parts gets room of its own: a phone's pane fills the screen, so there the list gives it up.
   const railGutter = section?.id === 'work' ? railRoom(width, height) : 0;
-  // A pane that takes a share of the screen is never narrower than that share of a laptop's (`SHARE_LEAST`), so a
-  // smaller window lays it out as the laptop does rather than running its lines on until it scrolls.
-  const paneWidthOf = (s: Section) => {
-    const across = width - safe.left - safe.right;
-    const own = s.share ? Math.min(across - 2 * edge, Math.max(s.share * SHARE_LEAST, s.share * across)) : paneWidth(s.size, across, edge);
-    return Math.min(own, s.most?.width ?? Infinity);
-  };
-  const listWidth = section ? paneWidthOf(section) + railGutter : 0;
-  // A pane with a ceiling, or only as tall as what's on it, keeps its top under the nav and its right edge on the
-  // margin; where it's shorter than the room, its foot lifts off the margin.
-  const fit = section?.fits ? fitted[section.id] : undefined;
-  const listBottom = Math.max(edge + safe.bottom, height - below - Math.min(section?.most?.height ?? Infinity, fit ?? Infinity));
   const box: PaneBox | null = !section
     ? null
     : piece
       ? // The whole screen, inside the safe area: the glass's own tint keeps the scene showing through.
         { top: safe.top, right: safe.right, bottom: safe.bottom, left: safe.left }
       : reading
-      ? { top: near + safe.top, right: near + safe.right, bottom: near + safe.bottom, left: near + safe.left }
-      : compact
-        ? { top: below, right: edge + safe.right, bottom: edge + safe.bottom, left: edge + safe.left }
-        : { top: below, right: edge + safe.right, bottom: listBottom, left: width - edge - safe.right - listWidth };
-  // What a section's list leaves of the screen, from the left, for the tree — kept while reading, so the camera
-  // doesn't move under the glass. A phone's pane covers it all, so the camera stays.
-  const clear = section && !compact ? Math.max(0.16, (width - edge - listWidth) / width) : 1;
+        ? { top: near + safe.top, right: near + safe.right, bottom: near + safe.bottom, left: near + safe.left }
+        : compact
+          ? { top: below, right: edge + safe.right, bottom: edge + safe.bottom, left: edge + safe.left }
+          : null;
+  // In a room, where the tree's to stand in its column, for the camera: kept while reading over it, so the camera
+  // doesn't move under the glass. A phone's pane covers the scene, so its camera stays.
+  const place = useMemo(
+    () => (room ? treePlace(width, height, safe, NAV_ITEMS.length) : null),
+    [room, width, height, safe],
+  );
+  // The section whose list is open, in the nav: About, for its photos.
+  const active = route.mode === 'select' && section ? section.id : null;
+
+  // A photo opened from its cell, on a desktop: where the cell was, for it to open out of.
+  const photoState = (location.state ?? {}) as { photoStep?: number; from?: Rect };
+  const openedFrom = route.mode === 'photo' && !compact && !photoState.photoStep ? photoState.from : undefined;
+
+  // What was open to read, as it's put away, and how the pane closes (`usePaneClosing`): a photo back into its cell
+  // in About's mosaic, if it's on the screen, the photo flying home into it; a piece back into its room's column, its
+  // page tucked under the column as the column narrows.
+  const lastRead = useRef<typeof route | null>(null);
+  if (route.mode === 'photo' || route.mode === 'view') lastRead.current = route;
+  const closeTo = useMemo((): PaneClose | null => {
+    const was = lastRead.current;
+    if (compact || route.mode !== 'select' || !was) return null;
+    if (was.mode === 'view') return split ? { column: { from: roomColumn(width), to: pieceColumn(width) } } : null;
+    if (was.mode !== 'photo' || sectionId !== 'about') return null;
+    const cell = document.querySelector(`[data-photo-cell="${was.index}"]`);
+    if (!cell) return null;
+    const r = rectOf(cell);
+    return r.y + r.h > 0 && r.y < window.innerHeight && r.w > 0 ? { rect: r } : null;
+    // Worked out once, as what was read is put away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.mode, sectionId, compact]);
+  const hiddenCell = useRef<HTMLElement | null>(null);
+  const showCell = useCallback(() => {
+    if (hiddenCell.current) hiddenCell.current.style.visibility = '';
+    hiddenCell.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (compact || route.mode !== 'photo') return;
+    const cell = document.querySelector<HTMLElement>(`[data-photo-cell="${route.index}"]`);
+    if (cell === hiddenCell.current) return;
+    showCell();
+    if (cell) cell.style.visibility = 'hidden';
+    hiddenCell.current = cell;
+  }, [route, compact, showCell]);
+  const onPaneGone = useCallback(() => {
+    showCell();
+    lastRead.current = null;
+  }, [showCell]);
 
   const card: PaneCard | null = !section
     ? null
@@ -631,8 +641,11 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
           // Split in two, a piece draws its own Back and Home. It's handed its address with it, so one on its way out
           // keeps its own.
           ownHead: true,
-          // It slides in from the right; going back to the piece before, from the left (`turn`, from its link).
-          slide: (location.state as { turn?: number } | null)?.turn === -1 ? -1 : 1,
+          // Opened from a room's list, it opens out of the room's column; otherwise it slides in from the right, and
+          // going back to the piece before, from the left (`turn`, from its link).
+          ...(outOfColumn
+            ? { stack: { from: roomColumn(width), to: pieceColumn(width) } }
+            : { slide: (location.state as { turn?: number } | null)?.turn === -1 ? (-1 as const) : (1 as const) }),
           node: (
             <PiecePath.Provider value={route.path}>
               <LoadGuard>
@@ -645,29 +658,51 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
         }
       : route.mode === 'photo'
         ? {
-            // Opened out, it's a new card at the new size: the glass moves with nothing on it, as for the list.
-            key: `view:${route.path}${out ? ':out' : ''}`,
-            look: inPlace ? 'select' : 'view',
+            key: `view:${route.path}`,
+            look: 'view',
             back: true,
-            // Opened from the list, it slides in from the right, as a piece does; stepped to from the photo before
-            // (an arrow, a swipe, a key), it's a quick fade, for looking through them fast.
-            ...((location.state as { photoStep?: number } | null)?.photoStep ? { fade: true } : { slide: 1 as const }),
-            expandable: !compact && section.expandable,
-            node: <PhotoPiece index={route.index} />,
+            // Opened from its cell in the mosaic, it opens out of the cell; stepped to from the photo before (an arrow,
+            // a swipe, the filmstrip), it's a quick fade, for looking through them fast; by its address, it slides in.
+            ...(photoState.photoStep ? { fade: true } : openedFrom ? { open: openedFrom } : { slide: 1 as const }),
+            node: <PhotoPiece index={route.index} from={openedFrom} />,
           }
-        : {
-            key: `select:${section.id}${expanded ? ':out' : ''}`,
-            look: expanded ? 'view' : 'select',
-            back: expanded,
-            // Work's name scrolls away with its list, rather than stacking over Un-Selected Works'.
-            titleScrolls: section.id === 'work',
-            // Work's two parts, marked by its scrollbar, so it's plain there's more than the first.
-            parts: section.id === 'work' ? WORK_PARTS : undefined,
-            title: section.title,
-            caption: section.caption,
-            expandable: !compact && section.expandable,
-            node: <section.Content />,
-          };
+        : compact
+          ? {
+              key: `select:${section.id}`,
+              look: 'select',
+              // Work's name scrolls away with its list, rather than stacking over Un-Selected Works'.
+              titleScrolls: section.id === 'work',
+              // Work's two parts, marked by its scrollbar, so it's plain there's more than the first.
+              parts: section.id === 'work' ? WORK_PARTS : undefined,
+              title: section.title,
+              caption: section.caption,
+              node: <section.Content />,
+            }
+          : // On a desktop a section's list is in its room, not on the pane.
+            null;
+  // The room's laid out its lit name: the word pressed in the stack flies to it.
+  useLayoutEffect(() => {
+    const asked = flyingIn.current;
+    if (!asked || !room || !section || asked.id !== section.id) return;
+    flyingIn.current = null;
+    const name = document.querySelector('.room-name[aria-current] .room-name-word');
+    if (name) setFlight({ id: section.id, label: section.label, way: 'in', stack: asked.stack, room: flightEnd(name) });
+  }, [room, section]);
+  const landed = useCallback(() => setFlight(null), []);
+  // The word in flight, at whichever end it's leaving or landing.
+  const inFlight = flight?.id ?? flyingIn.current?.id ?? null;
+
+  // What the room has on its glass: the section's list, whatever's open over it.
+  const roomCard = useMemo(
+    () =>
+      section && {
+        key: section.id,
+        title: section.roomTitle ? section.title : undefined,
+        caption: section.caption,
+        node: <section.Content />,
+      },
+    [section],
+  );
 
   // On a touch screen, a tap on the tree sends a gust through it, as G does with a keyboard.
   const touched = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
@@ -686,9 +721,6 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
 
   const vars = {
     '--hero-m': `${margin}px`,
-    '--hero-name-shadow': NAME_SHADOW,
-    '--hero-title-shadow': smallTitle ? TITLE_SHADOW.compact : TITLE_SHADOW.wide,
-    '--hero-haze-blur': HAZE.blur,
   } as React.CSSProperties;
 
   return (
@@ -704,7 +736,17 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
         <div className="hero-scene" data-ready={ready}>
           <LoadGuard>
             <Suspense fallback={null}>
-              <SceneCanvas season={season} dusk={dusk} clear={clear} still={!!section} paused={covered} onReady={onReady} handle={handle} />
+              <SceneCanvas
+                season={season}
+                dusk={dusk}
+                clear={1}
+                place={place}
+                still={!!section}
+                calm={room}
+                paused={covered}
+                onReady={onReady}
+                handle={handle}
+              />
             </Suspense>
           </LoadGuard>
         </div>
@@ -715,20 +757,46 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
 
       {overlay && (
         <>
+          {/* Over a picture, the pointer becomes an iPad's soft circle. */}
+          <MediaCursor />
           <HeroText
             shown={!section}
             margin={margin}
             safe={safe}
             compact={narrow}
-            smallTitle={smallTitle}
-            stage={stage}
             viewport={`${width}x${height}`}
           />
 
-          {/* A press anywhere on the scene puts a list away. Reading, the margins are only margins. */}
-          {section && !reading && <div aria-hidden="true" className="fixed inset-0 z-30" onPointerDown={close} />}
+          {/* On a phone, a press anywhere on the scene puts a list away. Reading, the margins are only margins. */}
+          {compact && section && !reading && <div aria-hidden="true" className="fixed inset-0 z-30" onPointerDown={close} />}
 
+          {flight && <NameFlight key={`${flight.way}:${flight.id}`} flight={flight} onDone={landed} />}
+
+          {/* A section's room, on a desktop or a tablet: under anything read, which opens over it. */}
           <AnimatePresence>
+            {room && roomCard && (
+              <SectionRoom
+                key="room"
+                items={NAV_ITEMS}
+                active={section!.id}
+                onSelect={choose}
+                onIntent={onIntent}
+                onHome={close}
+                season={season}
+                onSeason={setSeason}
+                card={roomCard}
+                covered={covered}
+                under={reading}
+                flying={!!inFlight && inFlight === section!.id && flight?.way !== 'out'}
+                receding={route.mode === 'view' && split}
+                width={width}
+                height={height}
+                safe={safe}
+              />
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence custom={closeTo} onExitComplete={onPaneGone}>
             {card && box && (
               <SectionPane
                 key="pane"
@@ -737,37 +805,57 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
                 layout={layoutOf}
                 radius={piece ? 0 : compact ? 30 : 44}
                 railGutter={railGutter}
-                onExpand={onExpand}
+                onExpand={() => {}}
                 onBack={back}
                 onClose={close}
               />
             )}
           </AnimatePresence>
 
-          {/* The lists only as tall as what's on them, laid out unseen to find how tall that is. A phone's pane fills the
-              screen whatever's on it. Not on arrival, when it would only hold up the rest; with a pane open, at once. */}
-          {!compact &&
-            (settledIn || section) &&
-            SECTIONS.filter((s) => s.fits).map((s) => (
-              <PaneMeasure key={s.id} width={paneWidthOf(s)} caption={s.caption} onHeight={onFitted[s.id]!}>
-                <s.Content />
-              </PaneMeasure>
-            ))}
+          {controls && route.mode === 'home' && (
+            <Controls
+              margin={margin}
+              compact={compact}
+              stackWidth={stackWidth}
+              onGust={gust}
+              onSeason={swapSeason}
+              // Back from a room, a beat after its column's names have faded from under where it stands.
+              className={!controlsIn ? 'invisible' : paneSeen.current ? (compact ? '' : 'hero-controls-back') : 'hero-nav-in'}
+            />
+          )}
 
-          {controls && route.mode === 'home' && <Controls margin={margin} compact={compact} onGust={gust} onSeason={swapSeason} className={!controlsIn ? 'invisible' : paneSeen.current ? '' : 'hero-nav-in'} />}
-
-          <Navbar
-            items={NAV_ITEMS}
-            active={route.mode === 'select' ? route.section : null}
-            onSelect={choose}
-            showName={!!section}
-            onHome={close}
-            onIntent={onIntent}
-            margin={margin}
-            compact={compact}
-            away={reading}
-            className={navIn ? 'hero-nav-in' : 'invisible'}
-          />
+          {/* The sections: a stack of words at the top right, stepping over to the top left beside a pane. A phone's
+              pane covers the screen, so there, with one open, the menu button stands in for it. */}
+          {compact && section ? (
+            <Navbar
+              items={NAV_ITEMS}
+              active={active}
+              onSelect={choose}
+              showName
+              onHome={close}
+              onIntent={onIntent}
+              margin={margin}
+              away={reading}
+              className="hero-nav-in"
+            />
+          ) : (
+            <SectionStack
+              items={NAV_ITEMS}
+              active={room ? null : active}
+              onSelect={choose}
+              onIntent={onIntent}
+              // On a desktop a section's room has the sections' names in its column: the stack steps aside for it.
+              home
+              gone={room}
+              hide={inFlight}
+              away={reading && !room}
+              arrived={navIn}
+              margin={margin}
+              compact={compact}
+              viewport={`${width}x${height}`}
+              onWidth={setStackWidth}
+            />
+          )}
         </>
       )}
     </div>

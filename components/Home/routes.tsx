@@ -1,27 +1,33 @@
-import { lazy, type ComponentType } from 'react';
+import { createElement, lazy, type ComponentType } from 'react';
 import { PHOTOS } from '../../constants';
+import { MOVED, SECTION_PATHS, photoPath, type SectionId } from './addresses';
+
+export { SECTION_PATHS, photoPath, type SectionId };
 
 /**
  * The site is one page, and its address says what the pane shows: nothing
  * (home), a section's list, or a piece open to read. Work and the blog keep
- * the old site's addresses, so every link to them still lands.
+ * the old site's addresses, so every link to them still lands. The addresses
+ * themselves are in addresses.ts.
  */
 
-export type SectionId = 'about' | 'work' | 'writing' | 'photos' | 'contact';
-
-export const SECTION_PATHS: Record<SectionId, string> = {
-  about: '/about',
-  work: '/works',
-  writing: '/blog',
-  photos: '/photos',
-  contact: '/contact',
-};
-
-/** Each piece is loaded apart from the page: when it's opened, or ahead of that once the page is idle (`prefetchPieces`). */
+/**
+ * Each piece is loaded apart from the page: when it's opened, or ahead of that once the page is idle (`prefetchPieces`).
+ * One already loaded is drawn as it's opened, straight away: not through `lazy`, which would hold it back a beat even
+ * so (React waits up to 300ms to show what's suspended), leaving the piece's opening with nothing on it.
+ */
 const loaders: (() => Promise<unknown>)[] = [];
 const page = (load: () => Promise<{ default: ComponentType }>) => {
-  loaders.push(load);
-  return lazy(load);
+  let loaded: ComponentType | null = null;
+  const fetch = () =>
+    load().then((m) => {
+      loaded = m.default;
+      return m;
+    });
+  loaders.push(fetch);
+  const Lazy = lazy(fetch);
+  const Page: ComponentType = () => createElement(loaded ?? Lazy);
+  return Page;
 };
 
 /** The museum's code, loaded apart from the page: when it's opened, or ahead of that once the page is idle. Its images wait until it's opened. */
@@ -29,11 +35,11 @@ export const loadMuseum = () => import('../../pages/MoodBoardMuseumPage');
 
 /**
  * Start every piece's code loading, and the museum's, for the page to call when it's idle, and the pieces' face with
- * them (Switzer, upright and italic), so the first opened has it in hand. A failure here is put right on opening one.
+ * them (Switzer, upright and italic, and Clash Grotesk for their headings), so the first opened has it in hand. A failure here is put right on opening one.
  */
 export const prefetchPieces = () => {
   for (const load of [...loaders, loadMuseum]) load().catch(() => {});
-  for (const face of ['1em Switzer', 'italic 1em Switzer']) document.fonts?.load(face).catch(() => {});
+  for (const face of ['1em Switzer', 'italic 1em Switzer', '500 1em "Clash Grotesk"']) document.fonts?.load(face).catch(() => {});
 };
 
 /** Every project and post, by its address, and the section whose list it's in. */
@@ -52,13 +58,6 @@ const PIECES: Record<string, { section: SectionId; Page: ComponentType }> = {
 /** Addresses match whatever their case, as the old site's did. */
 const PIECES_BY_LOWER = new Map(Object.entries(PIECES).map(([path, piece]) => [path.toLowerCase(), piece]));
 
-/** A piece's address before it was renamed (in lower case), and its address now: a link to the old one still lands. */
-const MOVED: Record<string, string> = {
-  '/works/spacialmusic': '/works/SpatialMusic',
-};
-
-/** One photo, open on its own: counted from 1. */
-export const photoPath = (index: number) => `${SECTION_PATHS.photos}/${index + 1}`;
 
 export type PaneRoute =
   | { mode: 'home' }

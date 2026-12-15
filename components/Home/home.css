@@ -1,7 +1,8 @@
 /*
  * The home hero's type, set over the maple scene. Positions along the bottom
  * are worked out in HomeHero.tsx, from each block's real last baseline; what's
- * here is the type itself, its haze, and how it comes and goes.
+ * here is the type itself, and how it comes and goes. It's plain on the scene:
+ * no shadow, and no haze behind it.
  */
 
 .hero-name,
@@ -18,8 +19,9 @@
 /* On the margin, and clear of a phone's notch when it's turned to that side. */
 .hero-name {
   left: calc(var(--hero-m) + env(safe-area-inset-left, 0px));
-  /* Switzer, set as a piece's title is: medium, tracked in a touch (in HomeHero.tsx), led close. */
-  font-family: var(--font-switzer);
+  /* The headings' face, Clash Grotesk, set as a piece's title is: medium, in capitals, tracked in a touch (in
+     HomeHero.tsx), led close. */
+  font-family: var(--font-heading);
   font-weight: 500;
   /*
    * A tenth of the screen's width, and never more than a quarter of its height, so a screen held sideways keeps its sky.
@@ -27,7 +29,7 @@
    */
   font-size: calc(min(10vw, 24vh) * var(--fit, 1));
   line-height: 0.9;
-  text-shadow: var(--hero-name-shadow);
+  text-transform: uppercase;
 }
 
 .hero-title {
@@ -40,7 +42,6 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   text-align: right;
-  text-shadow: var(--hero-title-shadow);
 }
 
 .hero-name [data-line],
@@ -94,50 +95,19 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.hero [role='dialog'] {
+.hero [role='dialog'],
+.hero .room [data-pane-scroll] {
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;
 }
 
-/* While a pane is open the type steps away, and leaves the haze nothing to sit behind. */
+/* While a pane is open the type steps away. */
 .hero-name[data-shown='false'],
 .hero-title[data-shown='false'] {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.45s ease, visibility 0s linear 0.45s;
-}
-
-.hero-haze {
-  position: fixed;
-  z-index: 10;
-  pointer-events: none;
-  mask-size: 100% 100%;
-  -webkit-mask-size: 100% 100%;
-  mask-repeat: no-repeat;
-  -webkit-mask-repeat: no-repeat;
-  /* Fades by its blur and its tint, never its opacity: frosted glass under a fade paints white in Safari. */
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  background-color: rgba(16, 32, 20, 0);
-  visibility: hidden;
-  transition:
-    backdrop-filter 0.6s ease,
-    -webkit-backdrop-filter 0.6s ease,
-    background-color 0.6s ease,
-    visibility 0s linear 0.6s;
-}
-
-.hero-haze[data-on='true'] {
-  backdrop-filter: blur(var(--hero-haze-blur));
-  -webkit-backdrop-filter: blur(var(--hero-haze-blur));
-  background-color: var(--haze-tint);
-  visibility: visible;
-  transition:
-    backdrop-filter 1.2s ease 0.15s,
-    -webkit-backdrop-filter 1.2s ease 0.15s,
-    background-color 1.2s ease 0.15s,
-    visibility 0s;
 }
 
 /*
@@ -165,8 +135,161 @@
   }
 }
 
+/*
+ * The sections, stacked at the top right (SectionStack.tsx), and at the top
+ * left beside an open pane: set as the title is, in Switzer, medium, in
+ * capitals, tracked out, plain on the scene, with room between the words.
+ * Each word's letters end on the margin. Pointed at (or tabbed to), a word
+ * grows a little from its margin's side and takes its colour (--stack-hover):
+ * ink by day, gold by night. The open section sits on the nav's white pill, in
+ * ink, a squircle with small corners, a layer of its own under the word.
+ */
+.hero-stack-list {
+  gap: clamp(8px, 1.6vmin, 16px);
+}
+
+.hero-stack-link {
+  --stack-pad: 0.65em;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--stack-pad);
+  pointer-events: auto;
+  font-family: var(--font-switzer);
+  font-weight: 500;
+  font-size: clamp(15px, 2.8vmin, 24px);
+  line-height: 1.8;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  outline: none;
+}
+
+.hero-stack-pill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Tracking adds space after the last letter too: taken back, so the letters end on the margin, and sit centred on their pill. */
+.hero-stack-word {
+  --stack-hover: #303030;
+  position: relative;
+  display: block;
+  margin-right: -0.2em;
+  transform-origin: 0% 50%;
+}
+
+/* Grown from the margin's side, so its letters stay on the margin. */
+[data-side='right'] .hero-stack-word {
+  transform-origin: 100% 50%;
+}
+
+:root[data-theme='dark'] .hero-stack-word {
+  --stack-hover: #f2cf6b;
+}
+
+/*
+ * Pointed at, with a pointer that hovers (a touch screen's tap opens the section at once, and would leave a word grown),
+ * or tabbed to: the word grows, and its colour takes over from its ink. Not the open section's, which has its pill.
+ */
+@media (hover: hover) {
+  .hero-stack-link:not([aria-current='true']):hover .hero-stack-word {
+    color: var(--stack-hover) !important;
+    scale: 1.08;
+  }
+
+  .hero-stack-link:not([aria-current='true']):hover .hero-stack-ink[data-on='true'] {
+    backdrop-filter: var(--ink) opacity(0);
+    -webkit-backdrop-filter: var(--ink) opacity(0);
+  }
+}
+
+.hero-stack-link:not([aria-current='true']):focus-visible .hero-stack-word {
+  color: var(--stack-hover) !important;
+  scale: 1.08;
+}
+
+.hero-stack-link:not([aria-current='true']):focus-visible .hero-stack-ink[data-on='true'] {
+  backdrop-filter: var(--ink) opacity(0);
+  -webkit-backdrop-filter: var(--ink) opacity(0);
+}
+
+/*
+ * A word's ink: a layer cut to its letters (a mask, SectionStack.tsx) that
+ * re-colours the scene behind it. Grey; then a hard step at about a cloud's
+ * brightness (the sky's about 0.67, a cloud 0.9 and up), soft enough to follow
+ * a cloud's feathered edge; turned over, so what's darker than a cloud comes
+ * out white and a cloud grey; and that range set between a soft grey (#6E6E6E,
+ * 5:1 on a cloud) and off-white. The grey is lighter than the ink a word takes
+ * as it's pointed at, so a word over a cloud never looks chosen. By night
+ * there are no clouds, so it's white throughout. It fades
+ * by its own last step, opacity(), never the element's: anything faded or
+ * clipped round it would cut it off from the scene.
+ */
+.hero-stack-ink {
+  --ink: grayscale(1) brightness(0.617) contrast(13.5) invert(1) contrast(0.39) brightness(1.41);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  backdrop-filter: var(--ink) opacity(0);
+  -webkit-backdrop-filter: var(--ink) opacity(0);
+}
+
+.hero-stack-ink[data-on='true'] {
+  backdrop-filter: var(--ink) opacity(1);
+  -webkit-backdrop-filter: var(--ink) opacity(1);
+}
+
+:root[data-theme='dark'] .hero-stack-ink {
+  --ink: grayscale(1) brightness(0) contrast(1) invert(1) contrast(1) brightness(0.985);
+}
+
+@media (width < 740px) {
+  /* A phone's rows are already as tall as a finger wants: only a little between them. */
+  .hero-stack-list {
+    gap: 2px;
+  }
+
+  .hero-stack-link {
+    font-size: clamp(13px, 4vmin, 17px);
+    letter-spacing: 0.18em;
+  }
+
+  .hero-stack-word {
+    margin-right: -0.18em;
+  }
+}
+
 .hero-nav-in {
   animation: hero-arrive 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The controls, back from a section's room: once the column's names have faded from under them. */
+.hero-controls-back {
+  animation: hero-arrive 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
+
+/*
+ * The stack settles into place as it arrives: a lift alone. Its words fade up by their own ink (SectionStack.tsx),
+ * never by the stack's opacity, which would cut their ink off from the scene.
+ */
+.hero-stack-in {
+  animation: hero-stack-arrive 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hero-stack-arrive {
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: none;
+  }
 }
 
 /* Scale and lift only: the nav is frosted glass, which mustn't sit under a fade. */
@@ -229,6 +352,340 @@
   background-color: rgba(51, 51, 51, 0.38);
 }
 
+/*
+ * A section's room (SectionRoom.tsx): the column at the left, its names and the tree through a thin tint, and the
+ * pane's frost at the right.
+ */
+.room {
+  /* The column's sides: as a piece's column has them. */
+  --room-x: clamp(20px, 2.2vw, 32px);
+  /*
+   * The column's tint over the scene, from its top, behind the names, to its foot, over the tree: thin, so the tree
+   * reads as itself and the names as type on it. Turn these up or down to try it thicker or clearer; the glass at
+   * the right keeps the pane's own frost.
+   */
+  --room-col-tint-top: rgba(251, 250, 248, 0.42);
+  --room-col-tint-foot: rgba(251, 250, 248, 0.08);
+  /* The open name, catching the light: a white glint by day, the stack's gold by night. */
+  --room-shine: rgba(255, 255, 255, 0.95);
+  /* The glass's shadow, falling left onto the column under it: close and soft, then wide and faint. Its head and foot
+     cast one too, off the screen as it rests, for a card shuffled in over the last to fall on it as it passes. */
+  --room-sheet-shadow: -1px 0 3px rgba(0, 0, 0, 0.05), -8px 0 20px -6px rgba(0, 0, 0, 0.1), -28px 0 56px -18px rgba(0, 0, 0, 0.12),
+    0 -18px 44px -18px rgba(0, 0, 0, 0.16), 0 18px 44px -18px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='dark'] .room {
+  --room-col-tint-top: rgba(38, 42, 49, 0.46);
+  --room-col-tint-foot: rgba(38, 42, 49, 0.1);
+  --room-shine: #f2cf6b;
+  --room-sheet-shadow: -1px 0 3px rgba(0, 0, 0, 0.14), -8px 0 20px -6px rgba(0, 0, 0, 0.26), -28px 0 56px -18px rgba(0, 0, 0, 0.3),
+    0 -18px 44px -18px rgba(0, 0, 0, 0.36), 0 18px 44px -18px rgba(0, 0, 0, 0.36);
+}
+
+/*
+ * The column's tint runs on under the glass by its corners' reach, thinning away under it, so where the corners curve
+ * off the column shows on, unbroken, rather than ending in a line beside them.
+ */
+.room-col-tint {
+  right: calc(-1 * var(--room-sheet-corner));
+  background: linear-gradient(to bottom, var(--room-col-tint-top) 0%, var(--room-col-tint-top) 30%, var(--room-col-tint-foot) 70%);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--room-sheet-corner)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--room-sheet-corner)), transparent);
+}
+
+/* The glass, laid over the column: its left corners rounded, the shadow falling on the column. */
+.room-sheet {
+  border-radius: var(--room-sheet-corner) 0 0 var(--room-sheet-corner);
+  box-shadow: var(--room-sheet-shadow);
+}
+
+/* The sections' names: large, in the headings' face, one under another. The first's top is trimmed to its capitals, so
+   it starts level with what's on the glass. */
+.room-names {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--room-name) * 0.18);
+}
+
+.room-names li:first-child .room-name,
+.room-lede {
+  text-box: trim-start cap alphabetic;
+}
+
+.room-names li {
+  display: block;
+}
+
+.room-name {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: var(--room-name);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-align: left;
+  /* Large type off the tinted sky at 3:1 and up, as large text needs, and plainly a step from the open one's ink. */
+  color: color-mix(in srgb, var(--color-charcoal) 64%, transparent);
+  transition: color 300ms ease;
+  outline: none;
+}
+
+.room-name-word {
+  display: inline-block;
+  transition: translate 460ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (hover: hover) {
+  .room-name:not([aria-current]):hover {
+    color: color-mix(in srgb, var(--color-charcoal) 85%, transparent);
+  }
+
+  .room-name:not([aria-current]):hover .room-name-word {
+    translate: 5px 0;
+  }
+}
+
+.room-name:focus-visible .room-name-word {
+  outline: 2px solid var(--color-moss);
+  outline-offset: 4px;
+}
+
+/* The open one, in ink: and as it's chosen, a glint runs across its letters, once. */
+.room-name[aria-current] {
+  color: var(--color-charcoal);
+}
+
+.room-name[aria-current] .room-name-word {
+  /* Stepped in from the others, toward the dot at the column's edge; it steps back as another's chosen. */
+  translate: calc(var(--room-name) * 0.28) 0;
+  color: transparent;
+  background-image: linear-gradient(
+    105deg,
+    var(--color-charcoal) 0%,
+    var(--color-charcoal) 42%,
+    var(--room-shine) 50%,
+    var(--color-charcoal) 58%,
+    var(--color-charcoal) 100%
+  );
+  background-size: 300% 100%;
+  background-position: 0% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: room-shine 1.3s cubic-bezier(0.45, 0, 0.25, 1) var(--room-shine-delay, 0.05s) both;
+}
+
+/* Half an x-height over the open name's baseline: where the dot at the column's edge stands level with. */
+.room-dot-probe {
+  display: inline-block;
+  width: 0;
+  height: 0.5ex;
+  vertical-align: baseline;
+}
+
+/* The dot at the column's right edge, level with the open name, in its ink. */
+.room-dot-at {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
+.room-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--color-charcoal);
+  transition: opacity 0.3s ease-out;
+}
+
+/* While the open name's still flying in, so is the dot, nearly: it comes up as the name lands. */
+.room-dot[data-waiting] {
+  opacity: 0;
+  transition: none;
+}
+
+/* The maker's mark, beside the controls: small capitals on the grass, two lines level with the button. Charcoal at
+   90%, for 4.5:1 and up over the knoll's lightest green. */
+.room-mark {
+  font-family: var(--font-sans, inherit);
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--color-charcoal) 90%, transparent);
+}
+
+@keyframes room-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+/*
+ * The glass's edges, as iOS draws them now: what's scrolled up past the top dissolves into the glass, and what's still
+ * to come dissolves at the foot, with no bar and no blur. Only the content fades, through a mask on the scroll; the
+ * glass under it is untouched. Each edge comes in as it's needed (SectionRoom.tsx sets `data-scrolled`, `data-more`).
+ */
+@property --edge-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-foot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.edge-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-top), #000 calc(100% - var(--edge-foot)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-top), #000 calc(100% - var(--edge-foot)), transparent 100%);
+  transition: --edge-top 0.3s ease, --edge-foot 0.3s ease;
+}
+
+.edge-scroll[data-scrolled] {
+  --edge-top: 28px;
+}
+
+.edge-scroll[data-more] {
+  --edge-foot: 40px;
+}
+
+/*
+ * The section's word in flight between the stack and a room's column (NameFlight.tsx): the room's name, and the
+ * stack's capitals inside it, each set exactly as its own is, so it starts and lands on the word it stands in for.
+ */
+.name-flight {
+  position: fixed;
+  z-index: 55;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.name-flight-title {
+  display: block;
+  font-family: var(--font-heading);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--color-charcoal);
+  white-space: nowrap;
+}
+
+.name-flight-caps {
+  position: absolute;
+  left: 0;
+  transform-origin: 0 0;
+  font-family: var(--font-switzer);
+  font-weight: 500;
+  line-height: 1.8;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #fbfaf8;
+  white-space: nowrap;
+}
+
+/*
+ * A piece opening out of a room's column (WritingLayout.tsx): the column turns to its grey as it widens, over the
+ * room's own column, and its Back and Home and rule come up on it; going back, they go first, and the grey narrows to
+ * the room's column, which it gives back to as the pane goes.
+ */
+@media (width >= 1024px) and (height >= 500px) {
+  .writing-piece aside[data-paper='in'] {
+    animation: paper-in 0.2s ease-out both;
+  }
+
+  .writing-piece aside[data-paper='in'] [data-furniture] {
+    animation: furniture-in 0.26s ease-out 0.14s both;
+  }
+
+  .writing-piece aside[data-paper='out'] [data-furniture] {
+    animation: paper-out-fade 0.16s ease-in both;
+  }
+}
+
+@keyframes paper-in {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes furniture-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes paper-out-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/*
+ * A piece opening out of the room's column: what's on the column fades from under the piece's widening grey, and
+ * comes back, a beat late, as the grey narrows away again. The controls' glass isn't faded (frost mustn't be): it
+ * steps out of sight.
+ */
+.room-column > nav,
+.room-column .room-mark {
+  transition: opacity 0.3s ease-out 0.38s;
+}
+
+.room-column[data-receding] > nav,
+.room-column[data-receding] .room-mark {
+  opacity: 0;
+  transition: opacity 0.15s ease-in;
+}
+
+.room-column[data-receding] .room-controls {
+  visibility: hidden;
+}
+
+/* What's on the glass: at a width that reads, centred in what the column leaves. */
+.room-flow {
+  --room-gutter: clamp(28px, 4vw, 64px);
+  width: min(100% - 2 * var(--room-gutter), 1080px);
+  margin-inline: auto;
+}
+
+/* Its name's top trimmed to its capitals, so it starts level with the first of the names. */
+.room-title {
+  text-box: trim-start cap alphabetic;
+}
+
+/*
+ * Over a picture, with a mouse or a trackpad, the pointer is an iPad's soft circle (MediaCursor.tsx), and the arrow
+ * steps aside for it: hidden here, statically, so nothing's restyled as the pointer comes and goes. Mid-grey at half,
+ * with a faint light rim and a soft shadow, so it reads on any picture; no frost, so it may fade and scale freely.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .hero :is(img, video, [data-media]):not([data-no-media-cursor] *) {
+    cursor: none;
+  }
+}
+
+.media-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: rgba(118, 118, 122, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.38), 0 1px 6px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 /* The scene fades up over the painted meadow behind it once it's drawn. */
 .hero-scene {
   position: absolute;
@@ -273,7 +730,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hero[data-stage] .hero-reveal,
-  .hero-nav-in {
+  .hero-nav-in,
+  .hero-controls-back,
+  .hero-stack-in {
     animation: none;
     opacity: 1;
     will-change: auto;
@@ -281,8 +740,6 @@
 
   .hero-name,
   .hero-title,
-  .hero-haze,
-  .hero-haze[data-on='true'],
   .hero-scene {
     transition: none;
   }
@@ -290,5 +747,14 @@
   /* The nav goes up out of the way, and comes back, at once. */
   .hero nav[aria-label='Sections'] {
     transition: none !important;
+  }
+
+  /* The open name is simply in ink, and steps in at once. */
+  .room-name[aria-current] .room-name-word {
+    animation: none;
+  }
+
+  .room-name-word {
+    transition: none;
   }
 }

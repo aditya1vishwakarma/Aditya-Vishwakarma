@@ -7,6 +7,12 @@ import type { BlogPost, Project } from '../../types';
  * on its way out keeps its own, rather than reading the address the next one has already taken.
  */
 export const PiecePath = createContext<string | null>(null);
+
+/**
+ * A piece's column, split in two (WritingLayout.tsx): as wide as its `split:grid-cols-[clamp(340px,30vw,460px)_…]`
+ * has it, for a room opening a piece out of its column (HomeHero.tsx). Keep the two together.
+ */
+export const pieceColumn = (width: number) => Math.min(460, Math.max(340, 0.3 * width));
 export const usePiecePath = () => useContext(PiecePath);
 
 /** A way to the piece before or after, in the order its list has them. */

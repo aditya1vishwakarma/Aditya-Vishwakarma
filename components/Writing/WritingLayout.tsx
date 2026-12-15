@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { motion as motionComponent, useIsPresent } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { HEAD_TOP, PANE_PAD, PULL, usePaneActions, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
+import { HEAD_TOP, PANE_PAD, PULL, STACK, usePaneActions, usePaneClosing, usePaneTitle, usePieceMotion } from '../Home/SectionPane';
 import { pieceAt, usePiecePath, type PieceLink } from './pieces';
 import { useFitTitle } from './useFitTitle';
 import { useFitNeighbours } from './useFitNeighbours';
@@ -46,6 +46,47 @@ const TURNED = 'roomy:group-hover:text-background group-focus-visible:text-backg
 const TURNED_SOFT = 'roomy:group-hover:text-background/75 group-focus-visible:text-background/75';
 
 const motion = motionComponent as any;
+
+/**
+ * Opened from a room's list, the piece opens out of the room's column (`STACK`, SectionPane.tsx): the column widens to
+ * the piece's, turning to its grey, and its parts come in from the left; then the page comes out from under the
+ * column to the glass's edge, like a card drawn from the bottom of a stack, its edge shaded until it lands. Going back
+ * to the room, it's tucked under again (`tuck`) as the column's parts go to the left, and the column narrows.
+ */
+const PAGE_OUT = {
+  // Unseen while it's under the column, whose grey is still coming up over it; seen the moment it sets out.
+  under: { transform: 'translateX(-100%)', opacity: 0 },
+  out: {
+    transform: 'translateX(0%)',
+    opacity: 1,
+    transitionEnd: { transform: 'none' },
+    transition: {
+      transform: { duration: STACK.card, delay: STACK.widen, ease: STACK.cardEase },
+      opacity: { duration: 0, delay: STACK.widen },
+    },
+  },
+  tuck: {
+    transform: ['translateX(0%)', 'translateX(-100%)'],
+    opacity: [1, 1, 0],
+    transition: {
+      transform: { duration: STACK.back.card, ease: STACK.back.cardEase },
+      opacity: { duration: STACK.back.card, times: [0, 0.96, 1] },
+    },
+  },
+};
+/** The shade along the page's edge as it comes out: there while it travels, gone as it lands. */
+const PAGE_EDGE = {
+  under: { opacity: 1 },
+  out: { opacity: 0, transition: { duration: 0.25, delay: STACK.widen + STACK.card * 0.55, ease: 'easeOut' } },
+  tuck: { opacity: 1, transition: { duration: 0.1 } },
+};
+/** The column's parts, going back to the room: to the left, quickly, before the column narrows. */
+const PART_BACK = { opacity: 0, transform: 'translateX(-40px)', transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } };
+/** A part's motion, and on the way back into a room's column, its way out to the left. */
+const orBack = (motionProps: Record<string, unknown>, back: boolean) =>
+  back
+    ? { ...motionProps, initial: motionProps.initial ?? false, animate: 'back', variants: { ...((motionProps.variants as object) ?? {}), back: PART_BACK } }
+    : motionProps;
 
 /**
  * From piece to piece, the title's pulled across first, as if by a hand, on a lively spring; the rest of the piece
@@ -126,13 +167,13 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
     </span>
   );
   const name = (
-    <span data-neighbour-name="" className={`relative font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>
+    <span data-neighbour-name="" className={`relative font-heading font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>
       {to.title}
     </span>
   );
   return (
     <a
-      href={`#${to.path}`}
+      href={to.path}
       rel={dir}
       onClick={go}
       className={`group relative grid content-start items-start gap-x-2 focus-visible:outline-none md:gap-x-3 ${
@@ -183,9 +224,18 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
   const { children } = props;
   const named = usePaneTitle();
   const { back, close } = usePaneActions();
-  const { way, next: nextWay, wait } = usePieceMotion();
-  const lead = pulled('title', way, nextWay, wait);
-  const follow = pulled('rest', way, nextWay, wait);
+  const { way, next: nextWay, wait, stack } = usePieceMotion();
+  // Going back into a room's column, as the pane closes that way.
+  const closeTo = usePaneClosing();
+  const tucking = !!closeTo && 'column' in closeTo;
+  // Out of a room's column, the column's parts come in from the left, once it's most of the way to its width.
+  const partWay = stack ? -1 : way;
+  const partWait = stack ? STACK.widen * 0.85 : wait;
+  const lead = orBack(pulled('title', partWay, nextWay, partWait), tucking);
+  const follow = orBack(pulled('rest', partWay, nextWay, partWait), tucking);
+  // The page itself: out from under the column, or tucked back under it; otherwise as the rest of the piece.
+  const page = stack || tucking ? { variants: PAGE_OUT, initial: stack ? 'under' : false, animate: tucking ? 'tuck' : 'out' } : follow;
+  const edge = stack || tucking ? { variants: PAGE_EDGE, initial: stack ? 'under' : false, animate: tucking ? 'tuck' : 'out' } : null;
   const piece = pieceAt(usePiecePath());
   const work = piece?.kind === 'work' ? piece.entry : undefined;
   const post = piece?.kind === 'writing' ? piece.entry : undefined;
@@ -258,11 +308,13 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
     >
       <aside
         ref={column}
-        className={`mx-auto mb-10 flex w-full max-w-[var(--measure)] flex-col border-b border-charcoal/10 pb-10 split:sticky split:top-[calc(var(--pad-top)*-1)] split:mb-0 split:h-[var(--pane-h)] split:max-w-none split:self-start split:overflow-hidden split:border-b-0 split:bg-[var(--info-paper)] split:px-[var(--col-x)] split:py-[var(--col-y)]`}
+        // Over the page, so the page can come out from under it.
+        data-paper={tucking ? 'out' : stack ? 'in' : undefined}
+        className={`mx-auto mb-10 flex w-full max-w-[var(--measure)] flex-col border-b border-charcoal/10 pb-10 split:sticky split:top-[calc(var(--pad-top)*-1)] split:z-10 split:mb-0 split:h-[var(--pane-h)] split:max-w-none split:self-start split:overflow-hidden split:border-b-0 split:bg-[var(--info-paper)] split:px-[var(--col-x)] split:py-[var(--col-y)]`}
       >
         {/* Back at the left margin, Home at the right: a short row, each a finger's height reaching past it. The column
             never scrolls: all in it is sized to fit the glass's height, the title last (`useFitTitle`). */}
-        <div className="hidden shrink-0 items-center justify-between split:flex split:h-[var(--col-head)]">
+        <div data-furniture="" className="hidden shrink-0 items-center justify-between split:flex split:h-[var(--col-head)]">
           <button type="button" onClick={back} className={`-ml-2 ${HEAD_LINK}`}>
             <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-x-0.5" />
             Back
@@ -271,7 +323,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
             Home
           </button>
         </div>
-        <div aria-hidden="true" className={`hidden shrink-0 split:mt-[var(--col-head-rule)] split:block ${RULE}`} />
+        <div aria-hidden="true" data-furniture="" className={`hidden shrink-0 split:mt-[var(--col-head-rule)] split:block ${RULE}`} />
 
         {/* The room the title has: all that's left between the head and the details, split in two. */}
         <div ref={room} className="split:min-h-0 split:flex-1 split:pt-[var(--col-gap)]">
@@ -283,7 +335,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
                 ref={heading}
                 {...lead}
                 {...named}
-                className="font-medium leading-[0.95] tracking-[-0.02em] text-charcoal outline-none hyphens-manual [font-size:var(--title,64px)] [text-box:trim-start_cap_alphabetic] [text-wrap:balance]"
+                className="font-heading font-medium leading-[0.95] tracking-[-0.01em] text-charcoal outline-none hyphens-manual [font-size:var(--title,64px)] [text-box:trim-start_cap_alphabetic] [text-wrap:balance]"
               >
                 {title.split(/\s+/).map((word, i) => (
                   <React.Fragment key={i}>
@@ -331,7 +383,15 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
       </aside>
 
       {/* Split in two, what's read is on the glass, the scene showing through; the column beside it is solid. */}
-      <motion.div {...follow} className="writing-column flex flex-col split:min-h-[var(--pane-h)]">
+      <motion.div {...page} className="writing-column relative flex flex-col split:min-h-[var(--pane-h)]">
+        {/* Its edge, shaded as it comes out from under the column. */}
+        {edge && (
+          <motion.span
+            {...edge}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 hidden w-14 bg-gradient-to-l from-charcoal/[0.08] to-transparent split:block"
+          />
+        )}
         <article className="writing-flow fluid-text-body font-light text-charcoal/85 split:pt-[var(--col-y)]">{children}</article>
         <div aria-hidden="true" className="h-16 shrink-0" />
 

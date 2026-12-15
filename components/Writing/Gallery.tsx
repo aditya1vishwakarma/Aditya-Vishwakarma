@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion as motionComponent, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { usePaneSettled } from '../Home/SectionPane';
+import { cascade, useRevealed } from '../UI/cascade';
 import { LEAD_CLASS, LEAD_STYLE } from './lead';
 
 const motion = motionComponent as any;
@@ -56,8 +57,14 @@ const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
  * may come before it goes above the pointer instead.
  */
 const CHIP = { gap: 18, foot: 12, spring: { stiffness: 520, damping: 42, mass: 0.6 } };
-/** How the tiles come in, the first time the gallery's in view: each a beat after the last. */
+/** How the tiles come in, the first time the gallery's in view: each a beat after the last (`cascade`). */
 const REVEAL = { stagger: 60, rise: 18 };
+
+/** A tile's cascade in, and its cell's z-index: over its neighbours at once as it lifts, back under once it's settled. */
+const withZ = (style: React.CSSProperties, lifted: boolean): React.CSSProperties => {
+  const z = `z-index 0s linear ${lifted ? 0 : 0.45}s`;
+  return { ...style, transition: style.transition ? `${style.transition}, ${z}` : z };
+};
 
 /** An item's shape: tall (a phone's screenshot), even (about square), or wide (a photo, a desktop's screenshot). */
 type Shape = 'tall' | 'even' | 'wide';
@@ -172,7 +179,8 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
   const chipAt = useMotionTemplate`translate3d(${sx}px, ${sy}px, 0)`;
   const [lift, setLift] = useState<{ scale: number; origin: string }>({ scale: 1, origin: '50% 50%' });
   const [open, setOpen] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(!!still);
+  // In they come, the first time the gallery's in view.
+  const revealed = useRevealed(grid, !!still);
   const n = items.length;
   // With `autoplay`: whether the gallery's on screen, and the page in front, as its videos wait while either isn't.
   const runs = !!autoplay && !still;
@@ -219,23 +227,6 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
   // Leading the piece, its frames may be as tall as its box (otherwise, as TALLEST), and all of it fits the box.
   const tallest = lead ? 'var(--lead-h)' : TALLEST;
   const fit = lead ? { maxWidth: fitWidth(rows, !!caption) } : undefined;
-
-  // In they come, the first time the gallery's in view.
-  useEffect(() => {
-    const el = grid.current;
-    if (revealed || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setRevealed(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.15 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [revealed]);
 
   // With `autoplay`, whether it's on screen and the page is in front, all along.
   useEffect(() => {
@@ -356,7 +347,6 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
     const item = items[index];
     const lifted = active === index;
     const dimmed = active !== null && !lifted;
-    const delay = still ? 0 : index * REVEAL.stagger;
     const label = item.alt || `${item.type === 'video' ? 'Video' : 'Picture'} ${index + 1} of ${n}`;
     const media =
       item.type === 'video' ? (
@@ -397,9 +387,7 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ items, caption, blee
         className="relative min-h-0 min-w-0"
         style={{
           zIndex: lifted ? 20 : 0,
-          opacity: inView ? 1 : 0,
-          transform: inView ? 'none' : `translateY(${REVEAL.rise}px)`,
-          transition: `opacity 0.6s ${EASE} ${delay}ms, transform 0.8s ${EASE} ${delay}ms, z-index 0s linear ${lifted ? 0 : 0.45}s`,
+          ...withZ(cascade(index, inView, REVEAL, !!still), lifted),
         }}
       >
         <button

@@ -4,7 +4,7 @@ import { TUFT_ATLAS } from './grass';
 import { LEAF_ATLAS_SIZE } from './leafAtlas';
 import { DRIFT } from './clouds';
 import { DAISY_ATLAS, GROVE_ATLAS, RIVER, RIVER_WIDTH } from './scenery';
-import { CAST_SUN_DIR, EVENING, MAX_LOBES, PALETTES, SCENE_COLOURS, SUN_DIR, type Ramp, type Season } from './mapleConfig';
+import { CAST_SUN_DIR, EVENING, MAX_LOBES, PALETTES, SCENE_COLOURS, SUN_DIR, TREE, type Ramp, type Season } from './mapleConfig';
 import { BEARING, EYE } from './shot';
 import { SWAY_GLSL } from './wind';
 
@@ -40,6 +40,8 @@ const ramp = (r: Ramp) => r.map((hex) => rgb(hex));
 export interface SceneUniforms {
   uTime: { value: number };
   uGust: { value: number };
+  /** The air stilled, 0 to 1: the tree at rest in a section's room, its trunk widened by `TREE.roomGirth`. */
+  uCalm: { value: number };
   uSun: { value: THREE.Vector3 };
   /** The sun the tree's shadow on the grass is cast from. */
   uCastSun: { value: THREE.Vector3 };
@@ -73,6 +75,7 @@ export const createUniforms = (season: Season, dusk: boolean): SceneUniforms => 
   return {
     uTime: { value: 0 },
     uGust: { value: 0 },
+    uCalm: { value: 0 },
     uSun: { value: new THREE.Vector3(...SUN_DIR).normalize() },
     uCastSun: { value: new THREE.Vector3(...CAST_SUN_DIR).normalize() },
     // Unused masses sit far below the ground, where they shade nothing.
@@ -497,16 +500,20 @@ export function makeLooseLeafMaterial(u: SceneUniforms, atlas: THREE.Texture) {
 
 export function makeWoodMaterial(u: SceneUniforms) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...u, uBark: { value: ramp(SCENE_COLOURS.bark) } },
+    uniforms: { ...u, uBark: { value: ramp(SCENE_COLOURS.bark) }, uGirth: { value: TREE.roomGirth } },
     vertexShader: /* glsl */ `
       attribute vec2 aBark;
+      // Out from the trunk's (or a stem's) own line to this point on its bark; nothing elsewhere on the tree.
+      attribute vec3 aGirth;
+      uniform float uGirth;
       ${SWAY_GLSL}
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying vec2 vBark;
 
       void main() {
-        vec4 w = modelMatrix * vec4(position + sway(position), 1.0);
+        // The air stilled, in a section's room, the trunk widens, so the tree reads as sturdy standing small.
+        vec4 w = modelMatrix * vec4(position + aGirth * (uGirth * uCalm) + sway(position), 1.0);
         vWorld = w.xyz;
         vNormal = normalize(mat3(modelMatrix) * normal);
         vBark = aBark;
@@ -703,8 +710,8 @@ export function makeTuftMaterial(u: SceneUniforms, atlas: THREE.Texture, shadowC
 }
 
 /**
- * Daisies: petals round a yellow eye — white, or out on the far hill a
- * pastel pink or yellow — lit as the grass they stand in, on green stems;
+ * Daisies: petals round a yellow eye — pastel pink or yellow, and out on
+ * the far hill white too — lit as the grass they stand in, on green stems;
  * their heads nod in the breeze and lean over as the gust bands run through.
  * Far ones fade into the haze like everything else.
  */
@@ -999,8 +1006,10 @@ export function makeCloudMaterial(u: SceneUniforms, atlas: THREE.Texture) {
       uDuskCloud: { value: rgb(EVENING.cloud) },
       uDuskCloudShade: { value: rgb(EVENING.cloudShade) },
       uEye: { value: EYE },
-      uDriftRight: { value: DRIFT.right },
-      uDriftSpan: { value: DRIFT.span },
+      uThin: { value: 0 },
+      uDriftFrom: { value: DRIFT.from },
+      uDriftDir: { value: DRIFT.dir },
+      uDriftLength: { value: DRIFT.length },
       uDriftSpeed: { value: DRIFT.speed },
     },
     transparent: true,
@@ -1017,18 +1026,20 @@ export function makeCloudMaterial(u: SceneUniforms, atlas: THREE.Texture) {
       attribute float aHeight; // 0 at the cloud's base, 1 at its top
       uniform float uTime;
       uniform vec3 uEye;
-      uniform vec3 uDriftRight;
-      uniform float uDriftSpan;
+      uniform vec3 uDriftFrom;
+      uniform vec3 uDriftDir;
+      uniform float uDriftLength;
       uniform float uDriftSpeed;
       varying vec2 vUv;
       varying float vHeight;
       varying float vUp;
 
       void main() {
-        // The cloud drifts across the shot with the wind, and comes round again.
-        float across = dot(aCloud - uEye, uDriftRight);
-        float drifted = mod(across + uTime * uDriftSpeed + uDriftSpan, 2.0 * uDriftSpan) - uDriftSpan;
-        vec4 mv = modelViewMatrix * vec4(aCloud + uDriftRight * (drifted - across) + aOffset, 1.0);
+        // The cloud drifts with the wind along its band, rising as it goes, and comes round again out of sight
+        // (driftedCentre in clouds.ts does the same, to find it on the screen).
+        float along = dot(aCloud - uDriftFrom, uDriftDir);
+        float moved = mod(along + uTime * uDriftSpeed, uDriftLength);
+        vec4 mv = modelViewMatrix * vec4(aCloud + uDriftDir * (moved - along) + aOffset, 1.0);
         float turn = aPuff.y + uTime * aPuff.z;
         vec2 off = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xy;
         mv.xy += off * aPuff.x;
@@ -1041,6 +1052,7 @@ export function makeCloudMaterial(u: SceneUniforms, atlas: THREE.Texture) {
     fragmentShader: /* glsl */ `
       uniform sampler2D uAtlas;
       uniform float uDusk;
+      uniform float uThin;
       uniform vec3 uCloud;
       uniform vec3 uCloudShade;
       uniform vec3 uDuskCloud;
@@ -1054,8 +1066,9 @@ export function makeCloudMaterial(u: SceneUniforms, atlas: THREE.Texture) {
         float light = smoothstep(0.0, 1.0, 0.14 + 0.55 * vHeight + 0.35 * vUp + (tex.r - 0.84) * 2.6);
         // By night the moon lights them as the sun does by day, only dimmer and bluer.
         vec3 col = mix(mix(uCloudShade, uDuskCloudShade, uDusk), mix(uCloud, uDuskCloud, uDusk), light);
-        // A clear sky by night: they're gone by the time the stars come out.
-        gl_FragColor = vec4(col, tex.g * 0.8 * (1.0 - smoothstep(0.0, 0.6, uDusk)));
+        // A clear sky by night: they're gone by the time the stars come out. And beside a pane, thinned away (uThin),
+        // as the night thins them.
+        gl_FragColor = vec4(col, tex.g * 0.8 * (1.0 - smoothstep(0.0, 0.6, uDusk)) * (1.0 - uThin));
       }
     `,
   });

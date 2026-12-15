@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MOBILE_MAX, SHORT_MAX } from '../../constants';
+import { MOBILE_MAX, SHORT_MAX, SPLIT_QUERY } from '../../constants';
 
 const useMedia = (query: string) => {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -29,3 +29,6 @@ export const useTouch = () => useMedia(TOUCH);
 const ROOMY = `(width >= ${MOBILE_MAX}px) and (height >= ${SHORT_MAX}px)`;
 
 export const useRoomy = () => useMedia(ROOMY);
+
+/** Whether a piece is split in two, its details in a column beside what's read: `split:` in index.css. */
+export const useSplit = () => useMedia(SPLIT_QUERY);

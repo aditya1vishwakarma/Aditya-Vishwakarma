@@ -1,18 +1,21 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion as motionComponent, useIsPresent } from 'framer-motion';
+import { animate, motion as motionComponent, useIsPresent, useReducedMotion } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Github, Instagram, Linkedin, Mail, Twitter } from 'lucide-react';
 import { BLOG_POSTS, PHOTOS, PROJECTS, SOCIAL_LINKS } from '../../constants';
 import type { Project } from '../../types';
 import Squircle from '../UI/Squircle';
-import { PANE_PAD, PANE_TITLE, PULL, usePaneHeld, usePaneLook, usePaneRadius, usePaneSettled, usePaneTitle, usePieceMotion } from './SectionPane';
-import { photoPath } from './routes';
+import { PANE_PAD, PANE_TITLE, PULL, usePaneClosing, usePaneHeld, usePaneLook, usePaneSettled, usePaneTitle, usePieceMotion, type PaneLook, type Rect } from './SectionPane';
+import { SECTION_PATHS, photoPath } from './routes';
+// The museum is a room of its own, outside the one page.
+import { MUSEUM } from './addresses';
 import { usePhotoGestures } from './photoGestures';
+import { cascade, useRevealed } from '../UI/cascade';
 import { useRoomy, useTouch } from './touch';
 
 const motion = motionComponent as any;
 
-const { useNavigate } = ReactRouterDOM as any;
+const { useLocation, useNavigate } = ReactRouterDOM as any;
 
 /**
  * What the pane shows, from the site's own lists: each section's list, and a
@@ -21,11 +24,11 @@ const { useNavigate } = ReactRouterDOM as any;
  * phone, each list keeps to the least it takes to choose from it.
  */
 
-/** A section or piece of the site, by its address — on the hash, so it opens in the pane wherever the page is. */
-const page = (path: string) => `#${path}`;
-
-/** The museum is a room of its own, outside the one page. */
-const MUSEUM = '/#/mindmuseum';
+/**
+ * A name on a list, or a heading on a pane: the headings' face, Clash Grotesk, medium, tracked in a touch, as a
+ * piece's headings are (WritingLayout, Prose), so the lists and the pieces read as one, over Switzer's body.
+ */
+const HEADING = 'font-heading font-medium tracking-[-0.01em] text-charcoal';
 
 // Strong enough to read on the glass wherever it floats: 4.5:1 and up, as small text needs. A touch smaller on a phone.
 const DETAIL = 'font-sans text-[10.5px] uppercase tracking-[0.15em] roomy:text-[11.5px] roomy:tracking-[0.16em]';
@@ -44,7 +47,7 @@ const LIFT =
   'transition-[background-color,box-shadow] duration-300 roomy:hover:bg-background/80 roomy:focus-visible:bg-background/80 ' +
   'roomy:data-[lifted]:bg-background/80 roomy:data-[lifted]:duration-0';
 const LIFT_EDGED = `${LIFT} roomy:hover:shadow-[0_0_0_1px_rgba(51,51,51,0.08),0_10px_28px_-14px_rgba(0,0,0,0.22)] roomy:focus-visible:shadow-[0_0_0_1px_rgba(51,51,51,0.08),0_10px_28px_-14px_rgba(0,0,0,0.22)] roomy:data-[lifted]:shadow-[0_0_0_1px_rgba(51,51,51,0.08),0_10px_28px_-14px_rgba(0,0,0,0.22)]`;
-const lift = (look: 'select' | 'view') => (look === 'view' ? LIFT_EDGED : LIFT);
+const lift = (look: PaneLook) => (look === 'view' ? LIFT_EDGED : LIFT);
 
 /** Held down on a touch screen, a row stays lifted, rather than iOS peeking at its page or selecting its words. */
 const HELD = '[@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]';
@@ -97,7 +100,7 @@ const useTapLift = () => {
         e.preventDefault();
         window.clearTimeout(pressed.timer);
         const row = pressed.row;
-        const to = row.getAttribute('href')!.slice(1);
+        const to = row.getAttribute('href')!;
         pressed = null;
         // Another chosen before the last had opened: this one opens instead.
         if (opening) {
@@ -229,8 +232,9 @@ const PaneImage: React.FC<{ src: string; grow: string; alt?: string; onError?: R
       decoding="async"
       onLoad={(e) => ready(e.currentTarget)}
       onError={onError}
-      className={`h-full w-full object-cover ${grow} ${shown ? 'opacity-100' : 'opacity-0'}`}
-      style={{ transition: 'opacity 0.45s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)' }}
+      // Coming in, it pulls into focus as it fades up, as a lens finding it would.
+      className={`h-full w-full object-cover ${grow} ${shown ? 'opacity-100' : 'opacity-0 motion-safe:scale-[1.02] motion-safe:blur-[6px]'}`}
+      style={{ transition: 'opacity 0.45s ease, filter 0.45s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)' }}
     />
   );
 };
@@ -297,15 +301,19 @@ export const prefetchWork = () => {
 };
 
 /**
- * Selected works to a view: three on a list's glass, four opened out. Past
- * that, they're swiped across, the next one just showing at the edge, so
- * it's plain there are more.
+ * Selected works to a view: three on a list's glass, four opened out or in a
+ * section's room. Past that, they're swiped across, the next one just showing
+ * at the edge, so it's plain there are more.
  */
-const PER_VIEW = { select: 3, view: 4 };
-/** As many columns as the room there is takes, up to a view's worth. */
-const COLUMNS = {
+const PER_VIEW: Record<PaneLook, number> = { select: 3, view: 4, room: 4 };
+/**
+ * As many columns as the room there is takes, up to a view's worth. In a room, two and then four, never three, so a
+ * view's worth of four sits as two rows of two, or one of four, never three and one left over.
+ */
+const COLUMNS: Record<PaneLook, string> = {
   select: '[--per:1] @min-[440px]:[--per:2] @min-[680px]:[--per:3]',
   view: '[--per:1] @min-[440px]:[--per:2] @min-[680px]:[--per:3] @min-[920px]:[--per:4]',
+  room: '[--per:1] @min-[440px]:[--per:2] @min-[920px]:[--per:4]',
 };
 
 /**
@@ -315,14 +323,20 @@ const COLUMNS = {
  * nests its picture's corners in its own: its radius is the picture's and the
  * room between.
  */
-const SelectedWork: React.FC<{ p: Project; look: 'select' | 'view' }> = ({ p, look }) => {
+/**
+ * The corners of a picture set on the glass as a card of its own — a selected work's, About's portrait, the way to the
+ * museum: 18px, smoothed 100% (12px on a phone).
+ */
+const pictureCorner = (roomy: boolean) => (roomy ? 18 : 12);
+
+const SelectedWork: React.FC<{ p: Project; look: PaneLook }> = ({ p, look }) => {
   const roomy = useRoomy();
   // The picture's corners, and the tile's: the picture's and the room round it.
-  const picture = roomy ? 18 : 12;
+  const picture = pictureCorner(roomy);
   const tile = picture + (roomy ? 10 : 8);
   const tap = useTapLift();
   return (
-    <a href={page(p.path)} {...tap} className={`group relative flex items-center gap-4 p-2 focus-visible:outline-none roomy:block roomy:p-2.5 ${HELD}`}>
+    <a href={p.path} {...tap} className={`group relative flex items-center gap-4 p-2 focus-visible:outline-none roomy:block roomy:p-2.5 ${HELD}`}>
       {/* Lifted, pointed at or tapped: the site's off-white, in a squircle as the glass is — with a faint edge and a
           shadow on the thickened glass of an expanded view, drawn round the squircle itself. */}
       <span
@@ -345,7 +359,7 @@ const SelectedWork: React.FC<{ p: Project; look: 'select' | 'view' }> = ({ p, lo
         </Squircle>
       )}
       <div className="relative min-w-0 roomy:px-1.5 roomy:pb-7 roomy:pt-4">
-        <h3 className="font-serif text-[19px] leading-[1.15] tracking-[-0.015em] text-charcoal roomy:text-[clamp(22px,1.9vw,26px)] roomy:leading-[1.1]">{p.title}</h3>
+        <h3 className={`text-[17px] leading-[1.15] roomy:text-[clamp(19px,1.65vw,22px)] roomy:leading-[1.1] ${HEADING}`}>{p.title}</h3>
         <p className={`mt-1.5 ${META}`}>{p.category}</p>
         <p className={`mt-2.5 hidden roomy:block ${BODY}`}>{p.description}</p>
       </div>
@@ -359,9 +373,17 @@ const SelectedWork: React.FC<{ p: Project; look: 'select' | 'view' }> = ({ p, lo
  * row each, what and when beside its name and a line about it. On a phone,
  * the un-selected are a card each: its name, and its line cut to two.
  */
+/** Work's tiles and rows, and the posts, as they come in: each a beat after the last. */
+const LIST_IN = { stagger: 50, rise: 12 };
+
 export const WorkSection: React.FC = () => {
   const look = usePaneLook();
   const tap = useTapLift();
+  const still = !!useReducedMotion();
+  const tiles = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLUListElement>(null);
+  const tilesIn = useRevealed(tiles, still);
+  const rowsIn = useRevealed(rowsRef, still, 0.05);
   const selected = PROJECTS.filter((p) => p.isSelected);
   const more = PROJECTS.filter((p) => !p.isSelected && !p.isRedirect);
   const archive = PROJECTS.find((p) => p.isRedirect);
@@ -370,7 +392,7 @@ export const WorkSection: React.FC = () => {
   return (
     <div className="flex flex-col gap-10 roomy:gap-14">
       {/* The tiles' own room hangs past the column, so their pictures line up with everything else. */}
-      <div data-pane-part="selected" className="@container -mx-2 roomy:-mx-2.5">
+      <div ref={tiles} data-pane-part="selected" className="@container -mx-2 roomy:-mx-2.5">
         <div
           className={`grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))] roomy:gap-x-3 roomy:gap-y-4 ${COLUMNS[look]} ${
             across
@@ -378,10 +400,11 @@ export const WorkSection: React.FC = () => {
               : 'roomy:[grid-template-columns:repeat(var(--per),minmax(0,1fr))]'
           }`}
         >
-          {selected.map((p) => (
+          {selected.map((p, i) => (
             <div
               key={p.path}
               className={across ? 'roomy:shrink-0 roomy:snap-start roomy:[flex-basis:calc((100cqw_-_var(--per)*12px)/(var(--per)_+_0.12))]' : undefined}
+              style={cascade(i, tilesIn, LIST_IN, still)}
             >
               <SelectedWork p={p} look={look} />
             </div>
@@ -395,11 +418,11 @@ export const WorkSection: React.FC = () => {
             {archive?.title ?? 'Un-Selected Works'}
           </h2>
           {archive && <p className={`mt-4 ${BODY}`}>{archive.description}</p>}
-          <ul className="mt-5 flex flex-col gap-2 roomy:mt-6 roomy:block">
-            {more.map((p) => (
-              <li key={p.path} className="roomy:border-b roomy:border-charcoal/10 roomy:last:border-b-0">
+          <ul ref={rowsRef} className="mt-5 flex flex-col gap-2 roomy:mt-6 roomy:block">
+            {more.map((p, i) => (
+              <li key={p.path} className="roomy:border-b roomy:border-charcoal/10 roomy:last:border-b-0" style={cascade(i, rowsIn, LIST_IN, still)}>
                 <a
-                  href={page(p.path)}
+                  href={p.path}
                   {...tap}
                   className={`group relative isolate flex items-center gap-3 rounded-[20px] p-4 focus-visible:outline-none roomy:-mx-4 roomy:gap-6 roomy:py-6 ${lift(look)} ${HELD}`}
                 >
@@ -409,10 +432,10 @@ export const WorkSection: React.FC = () => {
                     <span className={`mt-1 block ${DETAIL} text-moss`}>{p.category}</span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-serif text-[20px] leading-[1.2] text-charcoal transition-transform duration-300 group-hover:translate-x-1 roomy:text-[clamp(24px,2.3vw,32px)] roomy:leading-snug">
+                    <h3 className={`text-[18px] leading-[1.2] transition-transform duration-300 group-hover:translate-x-1 roomy:text-[clamp(21px,2vw,27px)] roomy:leading-snug ${HEADING}`}>
                       {p.title}
                     </h3>
-                    <p className={`mt-1 line-clamp-2 roomy:mt-3 roomy:line-clamp-none ${LINE}`}>{p.description}</p>
+                    <p className={`mt-1 line-clamp-2 max-w-[68ch] roomy:mt-3 roomy:line-clamp-none ${LINE}`}>{p.description}</p>
                   </div>
                   <CardArrow size={24} className="hidden roomy:block" />
                 </a>
@@ -453,6 +476,9 @@ export const WritingSection: React.FC = () => {
   const tap = useTapLift();
   const [only, setOnly] = useState('All');
   const posts = only === 'All' ? BLOG_POSTS : BLOG_POSTS.filter((p) => p.category === only);
+  const still = !!useReducedMotion();
+  const list = useRef<HTMLUListElement>(null);
+  const listIn = useRevealed(list, still, 0.05);
   return (
     <>
       {/* Tucked up under the line about the list, its first chip's word level with it. */}
@@ -463,11 +489,11 @@ export const WritingSection: React.FC = () => {
           </button>
         ))}
       </div>
-      <ul className="flex flex-col gap-2 roomy:block roomy:divide-y roomy:divide-charcoal/10 roomy:border-y roomy:border-charcoal/10">
-        {posts.map((post) => (
-          <li key={post.path}>
+      <ul ref={list} className="flex flex-col gap-2 roomy:block roomy:divide-y roomy:divide-charcoal/10 roomy:border-y roomy:border-charcoal/10">
+        {posts.map((post, i) => (
+          <li key={post.path} style={cascade(i, listIn, LIST_IN, still)}>
             <a
-              href={page(post.path)}
+              href={post.path}
               {...tap}
               className={`group relative isolate flex items-center gap-3 rounded-[20px] p-4 focus-visible:outline-none roomy:-mx-4 roomy:my-1 roomy:block roomy:py-6 ${lift(look)} ${HELD}`}
             >
@@ -477,7 +503,7 @@ export const WritingSection: React.FC = () => {
                   {post.date} · {post.readTime}
                 </p>
                 <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-serif text-[20px] leading-[1.15] tracking-[-0.015em] text-charcoal roomy:text-[29px] roomy:leading-[1.1]">{post.title}</h3>
+                  <h3 className={`text-[18px] leading-[1.15] roomy:text-[25px] roomy:leading-[1.1] ${HEADING}`}>{post.title}</h3>
                   <CardArrow className="mt-1.5 hidden roomy:block" />
                 </div>
                 <p className={`mt-1 line-clamp-2 max-w-[60ch] roomy:mt-3 roomy:line-clamp-none ${LINE}`}>{post.excerpt}</p>
@@ -518,104 +544,126 @@ const fallBackToFull = (full: string) => (e: React.SyntheticEvent<HTMLImageEleme
 /** What the photos are, at the head of the grid. */
 export const PHOTOS_CAPTION = "I'm also a hobbyist photographer. Here are some of my favourites! I shoot on a Fujifilm XT-4";
 
-/** Between photos in the grid. */
+/** Between photos in the mosaic: even all round, as Apple's own grids keep theirs. */
 const GAP = 8;
-/** Where a photo grows from, pointed at: its outer edge, at the grid's sides, so it grows inward. */
-const growFrom = (i: number, cols: number, rows: number) => {
-  const col = i % cols;
-  const row = Math.floor(i / cols);
-  const x = cols === 1 ? 'center' : col === 0 ? 'left' : col === cols - 1 ? 'right' : 'center';
-  const y = rows === 1 ? 'center' : row === 0 ? 'top' : row === rows - 1 ? 'bottom' : 'center';
-  return `${x} ${y}`;
-};
+/** A photo's corners in the mosaic: only enough to take the edge off. */
+const PHOTO_CORNER = 4;
 
-/** Smaller than this and the photos stop filling the pane: the grid scrolls instead. */
-const MIN_CELL = 64;
+/** About's own portrait, which heads About rather than joining the photos under it. */
+const isPortrait = (photo: { preview: string }) => photo.preview.includes('/pfp.');
+
+/** The photos in About's mosaic, each with its place in `PHOTOS`, which its address counts by (`photoPath`). */
+export const GALLERY = PHOTOS.map((photo, index) => ({ photo, index })).filter(({ photo }) => !isPortrait(photo));
+
+/** How tall the mosaic's rows are drawn toward: on a desktop's glass, and a phone's. */
+const ROW_HEIGHT = { roomy: 220, compact: 150 };
+
+/** A photo laid in the mosaic: its place in `GALLERY`, and its row's height. */
+interface Laid {
+  at: number;
+  height: number;
+}
 
 /**
- * Columns and rows for `n` photos filling a `width` × `height` box: cells as
- * near square as can be, and as few left empty as can be — each one empty
- * counts against a layout as much as a quarter-step in shape does.
+ * The mosaic's rows: the photos in order, each at its own shape (`ratio`, from devtools/photo-shapes.mjs), a row
+ * filled until it's as near `want` tall as it can be at the column's `width` — with the last photo or without it,
+ * whichever is nearer — then set to fill the width exactly. The last row keeps `want`, short of the width, as Photos
+ * leaves it.
  */
-const fitGrid = (n: number, width: number, height: number) => {
-  let best: { cols: number; rows: number; cell: number; score: number } | null = null;
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    const empty = cols * rows - n;
-    const w = (width - (cols - 1) * GAP) / cols;
-    const h = (height - (rows - 1) * GAP) / rows;
-    if (w <= 0 || h <= 0 || empty >= cols) continue;
-    const score = Math.abs(Math.log(w / h)) + 0.25 * empty;
-    if (!best || score < best.score) best = { cols, rows, cell: Math.min(w, h), score };
+const justify = (ratios: number[], width: number, want: number): { items: Laid[]; full: boolean }[] => {
+  const rows: { items: Laid[]; full: boolean }[] = [];
+  const heightOf = (from: number, to: number) => {
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += ratios[i];
+    return (width - (to - from - 1) * GAP) / sum;
+  };
+  const off = (h: number) => Math.abs(Math.log(h / want));
+  let start = 0;
+  for (let end = 1; end <= ratios.length; end++) {
+    const h = heightOf(start, end);
+    if (h > want) continue;
+    // Short of the height wanted: this photo in the row, or left for the next, whichever lands nearer.
+    const without = end - 1 > start ? heightOf(start, end - 1) : Infinity;
+    const take = off(h) <= off(without) ? end : end - 1;
+    const height = heightOf(start, take);
+    rows.push({ items: Array.from({ length: take - start }, (_, k) => ({ at: start + k, height })), full: true });
+    start = take;
+    end = take;
   }
-  return best;
+  if (start < ratios.length) {
+    const height = Math.min(want, heightOf(start, ratios.length));
+    rows.push({ items: Array.from({ length: ratios.length - start }, (_, k) => ({ at: start + k, height })), full: false });
+  }
+  return rows;
 };
 
-/**
- * Every photo at once, filling the pane: as many columns and rows as suit its
- * shape, each photo cropped to its cell. Each opens on its own to look at.
- */
-export const PhotosSection: React.FC = () => {
-  const root = useRef<HTMLUListElement>(null);
-  const room = usePaneRoom(root);
-  // The grid's columns and rows, and whether the photos fill the pane at a size worth seeing. Only a
-  // new layout is kept, not every size: while the window's resized, the pane's width changes every
-  // frame, and the grid's cells follow it on their own.
-  const [fit, setFit] = useState<{ cols: number; rows: number } | null>(null);
+const RATIOS = GALLERY.map(({ photo }) => photo.ratio);
 
+/**
+ * Every photo, in About, under its heading: a mosaic of rows, each photo at its own shape and whole, its corners all
+ * but square, and its own colour (`tone`) filling it until it's in. Pointed at, a photo lifts out of the mosaic,
+ * grown from its outer side, so it stays inside the column; each opens on its own to look at.
+ */
+/** The mosaic's rows, as they come in: top to bottom, a beat apart. */
+const ROWS_IN = { stagger: 40, rise: 10 };
+
+const PhotoGrid: React.FC = () => {
+  const root = useRef<HTMLDivElement>(null);
+  const roomy = useRoomy();
+  const still = !!useReducedMotion();
+  const shown = useRevealed(root, still, 0.02);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el || room === null) return;
-    const measure = () => {
-      const best = fitGrid(PHOTOS.length, el.clientWidth, room);
-      const next = best && best.cell >= MIN_CELL ? { cols: best.cols, rows: best.rows } : null;
-      setFit((f) => (f?.cols === next?.cols && f?.rows === next?.rows ? f : next));
-    };
+    if (!el) return;
+    const measure = () => setWidth((w) => (Math.abs(w - el.clientWidth) < 0.5 ? w : el.clientWidth));
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [room]);
-
-  useEffect(prefetchPhotos, []);
-
-  const fills = fit !== null;
+  }, []);
+  const rows = useMemo(() => (width ? justify(RATIOS, width, roomy ? ROW_HEIGHT.roomy : ROW_HEIGHT.compact) : []), [width, roomy]);
 
   return (
-    <ul
-      ref={root}
-      data-pane-fills={fills && room !== null ? '' : undefined}
-      className="grid"
-      style={{
-        gap: GAP,
-        ...(fills && room !== null
-          ? { height: room, gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${fit.rows}, minmax(0, 1fr))` }
-          : { gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }),
-      }}
-    >
-        {PHOTOS.map((photo, i) => (
-          // Held above its neighbours until it's finished settling back, rather than dropping behind them on the way.
-          <li key={photo.preview} className="relative z-0 min-h-0 transition-[z-index] delay-[240ms] duration-0 hover:z-10 hover:delay-0 focus-within:z-10 focus-within:delay-0">
-            {/* Pointed at, a photo lifts out of the grid — grown from its outer edges inward at the grid's sides, so it
-                never reaches past the glass and brings up a scrollbar. It starts slowly, so it eases up rather than
-                popping, and its shadow fades in beneath rather than being painted afresh each frame. */}
-            <a
-              href={page(photoPath(i))}
-              aria-label={`Open photo ${i + 1} of ${PHOTOS.length}`}
-              className={`group relative block w-full rounded-[12px] transition-transform duration-[240ms] ease-[cubic-bezier(0.33,0,0.2,1)] hover:scale-[1.06] focus-visible:scale-[1.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss ${fills ? 'h-full' : 'aspect-square'}`}
-              style={{ transformOrigin: fit ? growFrom(i, fit.cols, fit.rows) : 'center' }}
-            >
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-[12px] opacity-0 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45)] transition-opacity duration-[240ms] ease-[cubic-bezier(0.33,0,0.2,1)] group-hover:opacity-100 group-focus-visible:opacity-100"
-              />
-              <Squircle radius={12} smoothing={1} className="absolute inset-0 bg-charcoal/5">
-                <PaneImage src={photo.preview} onError={fallBackToFull(photo.full)} grow="" />
-              </Squircle>
-            </a>
-          </li>
-        ))}
-    </ul>
+    <div ref={root} role="list" className="flex flex-col" style={{ gap: GAP }}>
+      {rows.map((row, r) => (
+        <div key={row.items[0].at} className="flex" style={{ gap: GAP, height: row.items[0].height, ...cascade(r, shown, ROWS_IN, still) }}>
+          {row.items.map(({ at, height }, k) => {
+            const { photo, index } = GALLERY[at];
+            const x = row.items.length === 1 ? 'center' : k === 0 ? 'left' : k === row.items.length - 1 ? 'right' : 'center';
+            const y = rows.length === 1 ? 'center' : r === 0 ? 'top' : r === rows.length - 1 ? 'bottom' : 'center';
+            return (
+              // Held above its neighbours until it's finished settling back, rather than dropping behind them on the way.
+              <div
+                key={photo.preview}
+                role="listitem"
+                className="relative z-0 min-w-0 transition-[z-index] delay-[240ms] duration-0 hover:z-10 hover:delay-0 focus-within:z-10 focus-within:delay-0"
+                // A full row's photos share its width by their shapes; the last row's keep the height asked for.
+                style={row.full ? { flex: `${photo.ratio} 1 0` } : { flex: 'none', width: photo.ratio * height }}
+              >
+                <a
+                  href={photoPath(index)}
+                  aria-label={`Open photo ${at + 1} of ${GALLERY.length}`}
+                  data-photo-cell={index}
+                  onPointerEnter={prefetchPhotos}
+                  className="group relative block h-full w-full transition-transform duration-[240ms] ease-[cubic-bezier(0.33,0,0.2,1)] hover:scale-[1.06] focus-visible:scale-[1.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+                  style={{ transformOrigin: `${x} ${y}`, borderRadius: PHOTO_CORNER }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 opacity-0 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45)] transition-opacity duration-[240ms] ease-[cubic-bezier(0.33,0,0.2,1)] group-hover:opacity-100 group-focus-visible:opacity-100"
+                    style={{ borderRadius: PHOTO_CORNER }}
+                  />
+                  <span className="absolute inset-0 overflow-hidden" style={{ borderRadius: PHOTO_CORNER, background: photo.tone }}>
+                    <PaneImage src={photo.preview} onError={fallBackToFull(photo.full)} grow="" />
+                  </span>
+                </a>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   );
 };
 
@@ -625,49 +673,73 @@ const STEP_BUTTON =
 
 /** On a touch screen, a photo reaches past the pane's padding, to this near the glass's sides. */
 const PHOTO_BLEED = 8;
+/** A photo's corners, open on its own: a touch more than in the mosaic, for its size. */
+const VIEWER_CORNER = 6;
+/** The filmstrip under a photo: its photos' height, the room between them, and between it and the photo. */
+const STRIP = { height: 52, gap: 4, above: 14 };
+/** The pane's spring, which a photo flies on, out of its cell and back, in step with the glass opening round it. */
+const FLIGHT = { type: 'spring', stiffness: 170, damping: 28, mass: 1 } as const;
+const FLIGHT_BACK = { type: 'spring', stiffness: 240, damping: 31, mass: 1 } as const;
 
-/**
- * One photo, open on its own to look at: as large as the pane allows, with
- * the ones either side a press or an arrow key away. They load meanwhile, so
- * the next is in hand. On a touch screen there are no arrows to press: the
- * photo takes the pane's whole width, a swipe steps along, and a pinch or a
- * double tap zooms in (`photoGestures.ts`). The arrows are still there for
- * a screen reader.
- */
+/** Where the filmstrip was scrolled, so the next photo's starts there and glides on to its own. */
+let stripLeft = 0;
+
 /** Full-size photos already shown this visit: coming back to one, it's drawn as soon as the pane rests, with no fade. */
 const shownPhotos = new Set<string>();
 
-export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
+/** The transform that puts a box laid out at `at` over `to` instead, from its top left. */
+const flip = (at: DOMRect, to: Rect) => `translate(${to.x - at.left}px, ${to.y - at.top}px) scale(${to.w / at.width}, ${to.h / at.height})`;
+
+/**
+ * One photo, open on its own to look at: as large as the pane allows, with the ones either side a press or an arrow
+ * key away, and all of them along a filmstrip at its foot. Opened from its cell in About's mosaic (`from`), it flies
+ * out of the cell as the glass opens round it, on the preview the cell had, the full photo coming in over it; and it
+ * flies back into the cell as the glass closes (`usePaneClosing`). On a touch screen there are no arrows to press: the
+ * photo takes the pane's whole width, a swipe steps along, and a pinch or a double tap zooms in (`photoGestures.ts`).
+ * The arrows are still there for a screen reader.
+ */
+export const PhotoPiece: React.FC<{ index: number; from?: Rect }> = ({ index, from }) => {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLImageElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const room = usePaneRoom(root);
   const settled = usePaneSettled();
+  const closeTo = usePaneClosing();
+  // Going back into its cell, if the pane's closing that way.
+  const closing = closeTo && 'rect' in closeTo ? closeTo.rect : null;
   const current = useIsPresent();
   const named = usePaneTitle();
   const touch = useTouch();
-  // Seen before this visit: drawn straight away, without waiting for the pane to rest or fading up
-  const [seen] = useState(() => shownPhotos.has(PHOTOS[index].full));
+  const { photo: shot } = PHOTOS[index] ? { photo: PHOTOS[index] } : GALLERY[0];
+  // Where it is in the mosaic's order, which the arrows and the filmstrip step through: the portrait isn't in it.
+  const at = GALLERY.findIndex((g) => g.index === index);
+  const count = GALLERY.length;
+  // Seen before this visit: drawn straight away, without waiting for the pane to rest or fading up.
+  const [seen] = useState(() => shownPhotos.has(shot.full));
   const [shown, setShown] = useState(seen);
-  const count = PHOTOS.length;
-  // Each step along stands in for the last, so Back still goes straight to the grid. Marked as a step, so the next
-  // photo fades in rather than sliding as one opened from the list does.
-  const move = useCallback(
-    (by: number) => navigate(photoPath((index + by + count) % count), { replace: true, state: { photoStep: by } }),
-    [index, count, navigate],
+  // Each step along stands in for the last, so Back still goes straight to the mosaic. Marked as a step, so the next
+  // photo fades in rather than flying.
+  const step = useCallback(
+    (to: number, by: number) => navigate(photoPath(GALLERY[(to + count) % count].index), { replace: true, state: { photoStep: by } }),
+    [count, navigate],
   );
-  // Opened from the list, it's pulled in from the right as a piece's title is (`usePieceMotion`), once it's there to
-  // show, so one still loading never slides in empty. Stepped to, there's no way, and it just fades.
+  const move = useCallback((by: number) => step((at < 0 ? (by > 0 ? -1 : 0) : at) + by, by), [at, step]);
+  // Opened without a cell to fly from, it's pulled in from the right as a piece's title is (`usePieceMotion`), once
+  // it's there to show. Stepped to, there's no way, and it just fades.
   const { way, wait } = usePieceMotion();
   const pull = PULL.title;
+  const flies = !!from;
   // Only the photo on show answers a touch, not the one going.
-  usePhotoGestures(touch && current, stage, photo, move);
+  usePhotoGestures(touch && current && !closing, stage, photo, move);
 
   useEffect(() => {
-    preload(PHOTOS[(index + 1) % count].full);
-    preload(PHOTOS[(index - 1 + count) % count].full);
-  }, [index, count]);
+    if (at < 0) return;
+    preload(GALLERY[(at + 1) % count].photo.full);
+    preload(GALLERY[(at - 1 + count) % count].photo.full);
+  }, [at, count]);
 
   // Only the photo on show answers the arrows, not the one going.
   useEffect(() => {
@@ -682,10 +754,81 @@ export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [current, move]);
 
+  // The photo's frame, fitted to the stage at the photo's own shape, so it has its size before the photo's loaded: the
+  // preview fills it from the first, and it can fly from the cell before the full photo's in.
+  const [fit, setFit] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el || room === null) return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const h = el.clientHeight;
+      const fw = Math.max(0, Math.min(w, h * shot.ratio));
+      setFit((f) => (f && Math.abs(f.w - fw) < 0.5 ? f : { w: fw, h: fw / shot.ratio }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room, shot.ratio]);
+
+  // Out of its cell: laid out where it belongs, put over the cell, and let go to fly home on the glass's spring.
+  const flown = useRef(false);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!from || !fit || !el || flown.current) return;
+    flown.current = true;
+    const rest = el.getBoundingClientRect();
+    el.style.transformOrigin = '0 0';
+    animate(el, { transform: [flip(rest, from), 'translate(0px, 0px) scale(1, 1)'] }, FLIGHT).then(() => {
+      el.style.transform = '';
+    });
+  }, [from, fit]);
+  // And back into it, as the glass closes round the cell.
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!closing || !el) return;
+    photo.current?.style.removeProperty('transform');
+    const rest = el.getBoundingClientRect();
+    el.style.transformOrigin = '0 0';
+    animate(el, { transform: flip(rest, closing) }, FLIGHT_BACK);
+  }, [closing]);
+
+  // The filmstrip starts where the last left it, and glides on to centre this photo.
+  useLayoutEffect(() => {
+    const el = strip.current;
+    const thumb = el?.querySelector<HTMLElement>('[aria-current]');
+    if (!el || !thumb) return;
+    el.scrollLeft = stripLeft;
+    const left = thumb.offsetLeft - (el.clientWidth - thumb.offsetWidth) / 2;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left, behavior: flies || reduced ? 'auto' : 'smooth' });
+    const keep = () => (stripLeft = el.scrollLeft);
+    el.addEventListener('scroll', keep, { passive: true });
+    return () => el.removeEventListener('scroll', keep);
+  }, [index, flies]);
+
+  const full = (settled || seen || flies) && (
+    <img
+      ref={photo}
+      src={shot.full}
+      alt={`Photo ${at + 1} of ${count}`}
+      decoding="async"
+      draggable={false}
+      onLoad={() => {
+        setShown(true);
+        shownPhotos.add(shot.full);
+      }}
+      className={`absolute inset-0 h-full w-full object-cover ${shown || (way && !flies) ? 'opacity-100' : 'opacity-0'}`}
+      style={{ borderRadius: VIEWER_CORNER, transition: 'opacity 0.45s ease' }}
+    />
+  );
+
   return (
     <div ref={root} data-pane-fills="" className="flex flex-col" style={room !== null ? { height: room } : undefined}>
       <h2 {...named} className="sr-only">
-        Photo {index + 1} of {count}
+        Photo {at + 1} of {count}
       </h2>
       {/* On a touch screen, the photo's room reaches nearly to the glass's sides; zoomed in, the photo is clipped to
           that room, rather than spilling under the head. */}
@@ -698,39 +841,87 @@ export const PhotoPiece: React.FC<{ index: number }> = ({ index }) => {
         }
         style={touch ? { marginInline: `calc(${PHOTO_BLEED}px - ${PANE_PAD.sides})` } : undefined}
       >
-        {/* The photo moves on this, not itself: a pinch or a pan moves the photo (`photoGestures.ts`). */}
+        {/* Pulled in from the side when it wasn't opened from a cell; the photo moves on its frame, and zooms on itself. */}
         <motion.div
           className="flex h-full w-full items-center justify-center"
-          initial={way ? { x: way * pull.from, opacity: 0 } : false}
-          animate={way ? { x: shown ? 0 : way * pull.from, opacity: shown ? 1 : 0 } : undefined}
+          initial={way && !flies ? { x: way * pull.from, opacity: 0 } : false}
+          animate={way && !flies ? { x: shown ? 0 : way * pull.from, opacity: shown ? 1 : 0 } : undefined}
           transition={{
             x: { type: 'spring', ...pull.spring, delay: seen ? wait : 0 },
             opacity: { duration: pull.fade, delay: seen ? wait : 0, ease: 'easeOut' },
           }}
         >
-          {(settled || seen) && (
-            <img
-              ref={photo}
-              src={PHOTOS[index].full}
-              alt={`Photo ${index + 1} of ${count}`}
-              decoding="async"
-              draggable={false}
-              onLoad={() => {
-                setShown(true);
-                shownPhotos.add(PHOTOS[index].full);
-              }}
-              // Sliding in, its holder fades it; stepped to, it fades itself
-              className={`max-h-full max-w-full rounded-[14px] object-contain shadow-[0_22px_44px_-20px_rgba(0,0,0,0.45)] ${shown || way ? 'opacity-100' : 'opacity-0'}`}
-              style={{ transition: 'opacity 0.45s ease' }}
-            />
+          {fit && (
+            <div
+              ref={frame}
+              className="relative shrink-0 shadow-[0_22px_44px_-20px_rgba(0,0,0,0.45)]"
+              style={{ width: fit.w, height: fit.h, borderRadius: VIEWER_CORNER, background: shot.tone }}
+            >
+              {/* The preview, in hand from the mosaic, until the full photo's in over it. */}
+              {!shown && (
+                // Decoded already, in the cell it flew from: drawn in the same frame, not a frame or two on.
+                <img
+                  src={shot.preview}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="sync"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  style={{ borderRadius: VIEWER_CORNER }}
+                />
+              )}
+              {full}
+            </div>
           )}
         </motion.div>
-        <button type="button" aria-label="Previous photo" onClick={() => move(-1)} className={touch ? 'sr-only' : `${STEP_BUTTON} absolute left-0 top-1/2 -translate-y-1/2`}>
+        <button
+          type="button"
+          aria-label="Previous photo"
+          onClick={() => move(-1)}
+          className={touch ? 'sr-only' : `${STEP_BUTTON} absolute left-0 top-1/2 -translate-y-1/2 transition-opacity duration-150 ${closing ? 'opacity-0' : ''}`}
+        >
           <ChevronLeft size={24} strokeWidth={1.5} />
         </button>
-        <button type="button" aria-label="Next photo" onClick={() => move(1)} className={touch ? 'sr-only' : `${STEP_BUTTON} absolute right-0 top-1/2 -translate-y-1/2`}>
+        <button
+          type="button"
+          aria-label="Next photo"
+          onClick={() => move(1)}
+          className={touch ? 'sr-only' : `${STEP_BUTTON} absolute right-0 top-1/2 -translate-y-1/2 transition-opacity duration-150 ${closing ? 'opacity-0' : ''}`}
+        >
           <ChevronRight size={24} strokeWidth={1.5} />
         </button>
+      </div>
+
+      {/* The filmstrip: every photo at its own shape, the one on show lifted and ringed; each a way to it. */}
+      <div
+        className={`flex shrink-0 items-center gap-4 transition-opacity duration-150 ${closing ? 'opacity-0' : ''}`}
+        style={{ marginTop: STRIP.above }}
+      >
+        <p className="hidden w-[68px] shrink-0 font-sans text-[11px] uppercase tabular-nums tracking-[0.16em] text-charcoal/75 roomy:block">
+          {at >= 0 ? `${at + 1} of ${count}` : ''}
+        </p>
+        <div
+          ref={strip}
+          className="flex min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ gap: STRIP.gap, paddingInline: 4 }}
+        >
+          {GALLERY.map(({ photo: p, index: i }, k) => (
+            <a
+              key={p.preview}
+              href={photoPath(i)}
+              aria-label={`Photo ${k + 1} of ${count}`}
+              aria-current={k === at ? 'true' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                if (k !== at) step(k, k > at ? 1 : -1);
+              }}
+              className="relative shrink-0 overflow-hidden opacity-55 outline-offset-2 transition-opacity duration-200 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-moss aria-[current]:opacity-100 aria-[current]:outline aria-[current]:outline-2 aria-[current]:outline-charcoal"
+              style={{ width: STRIP.height * p.ratio, height: STRIP.height, borderRadius: 3, background: p.tone }}
+            >
+              <img src={p.preview} alt="" draggable={false} decoding="async" className="h-full w-full object-cover" />
+            </a>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -749,11 +940,8 @@ const APPROACH = [
   },
 ];
 
-/** Me, for the About pane: the portrait among the photos. */
-const PORTRAIT = PHOTOS.find((p) => p.preview.includes('/pfp.'));
-
-// Smaller on a shorter screen, so About never needs a scroll.
-const ABOUT_BODY = 'font-sans text-[14px] leading-[1.5] text-charcoal/80 roomy:text-[clamp(13.5px,1.75vh,15px)]';
+/** Me, for About: the portrait among the photos. */
+const PORTRAIT = PHOTOS.find(isPortrait);
 
 /**
  * The museum's shelves, cut out of the room: a render on a black wall and a
@@ -765,7 +953,10 @@ const MUSEUM_SHELVES = '/museum/shelves.webp';
 
 let aboutAsked = false;
 
-/** Start About's two pictures loading, once, the last thing the page does on arrival, so they're in hand when About opens. */
+/**
+ * Start About's own pictures loading, once, the last thing the page does on arrival, so they're in hand when About
+ * opens: the portrait and the museum's shelves. Its photos are the gallery's previews (`prefetchPhotos`).
+ */
 export const prefetchAbout = () => {
   if (aboutAsked) return;
   aboutAsked = true;
@@ -774,164 +965,168 @@ export const prefetchAbout = () => {
 };
 
 /**
- * The shelves' edges fade into the glass, as the room runs off both edges of the screen. They're cut out without
+ * The shelves' edges fade into the banner, as the room runs off both edges of the screen. They're cut out without
  * the room's own shadows, which pool into smudges on the glass; a soft drop shadow, worked out from their outline,
  * stands them off it instead.
  */
 const SHELVES_SHADOW = 'drop-shadow-[0_5px_7px_rgba(40,52,20,0.18)]';
 const SHELVES_FADE: React.CSSProperties = {
-  maskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)',
-  WebkitMaskImage: 'linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)',
+  maskImage: 'linear-gradient(to right, transparent, #000 22%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)',
+  WebkitMaskImage: 'linear-gradient(to right, transparent, #000 22%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)',
   maskComposite: 'intersect',
   WebkitMaskComposite: 'source-in',
 };
 
 /**
- * The way to the museum, at the foot of About, on the column's margins as
- * everything above it is: an invitation in, in the moss of a link, and under
- * it the shelves themselves, as wide as the column, straight on the glass.
- * Pointing at it lifts it onto the off-white, reaching past the column as a
- * list's rows do. On a touch screen the arrow stays out, as there's no
- * pointer to bring it.
+ * The way to the museum, a banner across the column: its name at the left, an invitation in the headings' face, and
+ * its shelves running off to the right. Pointed at, it lifts onto the off-white, and its arrow slides in.
  */
-const MuseumCard: React.FC = () => {
-  const radius = usePaneRadius() === 44 ? 28 : 18;
+const MuseumBanner: React.FC = () => {
   const touch = useTouch();
+  const corner = pictureCorner(useRoomy());
   return (
-    <a href={MUSEUM} className="group @container relative mt-auto block focus-visible:outline-none">
+    // Its corners as a selected work's picture's, smoothed 100%: cut on the card inside it, so the focus ring outside
+    // it isn't cut away too.
+    <a
+      href={MUSEUM}
+      className="group relative isolate block h-[clamp(140px,17cqw,210px)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+      style={{ borderRadius: corner }}
+    >
       <Squircle
-        radius={radius}
+        radius={corner}
         smoothing={1}
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-3 bg-background/80 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-      <span className="relative block">
-        <span className="mb-1 flex items-center gap-3">
-          <span className="font-serif text-[20px] leading-tight text-moss roomy:text-[22px]">Step Inside: My Mind Museum</span>
-          <CardArrow size={22} shown={touch} />
+        className="absolute inset-0 bg-background/35 shadow-[inset_0_0_0_1px_rgba(51,51,51,0.08)] transition-colors duration-300 group-hover:bg-background/75 group-focus-visible:bg-background/75"
+      >
+        <span className="absolute inset-y-0 right-0 w-[72%] @min-[620px]:w-[66%]" style={SHELVES_FADE}>
+          <PaneImage src={MUSEUM_SHELVES} grow={`${SHELVES_SHADOW} group-hover:scale-[1.025]`} />
         </span>
-        {/* Taller as the column widens, so the shelves keep their shape; never so short a phone can't make them out.
-            On a short screen, About may take some of it back (`SHELVES_LEAST`). */}
-        <span data-shelves="" className="relative block h-[clamp(120px,24cqw,300px)]">
-          <span className="absolute inset-0" style={SHELVES_FADE}>
-            <PaneImage src={MUSEUM_SHELVES} grow={SHELVES_SHADOW} />
+      </Squircle>
+      <span className="relative flex h-full flex-col justify-center gap-2.5 px-[clamp(20px,3.2cqw,40px)]">
+        <span className={META}>Step inside</span>
+        <span className="flex items-center gap-3">
+          <span className={`text-[clamp(26px,3.4cqw,44px)] leading-[0.95] ${HEADING}`}>
+            My Mind
+            <br />
+            Museum
           </span>
+          <CardArrow size={26} shown={touch} className="mt-1 self-end" />
         </span>
       </span>
     </a>
   );
 };
 
-/** The least width About needs for its picture beside the approaches, rather than under them. */
-const PICTURE_BESIDE = 400;
-/** The picture's shape beside the approaches, as tall as they are: a little taller than it's wide, and never more than half again. */
-const PICTURE_SHAPE = 1.15;
-const PICTURE_TALLEST = 1.5;
-/** The least the museum's shelves are cut to, on a short screen, so About still fits: a band of them. */
-const SHELVES_LEAST = 64;
+/** On the way here from `/photos` (P, or an old link to the grid): About opens on its photos. */
+const usePhotosAsked = () => {
+  const { pathname } = useLocation();
+  return pathname.replace(/\/+$/, '').toLowerCase() === SECTION_PATHS.photos;
+};
+
+/** Where `el` starts down its scroll's content, by layout. */
+const topIn = (el: HTMLElement, scroller: HTMLElement) => {
+  let top = 0;
+  for (let at: HTMLElement | null = el; at && at !== scroller; at = at.offsetParent as HTMLElement | null) top += at.offsetTop;
+  return top;
+};
+
+/** The last address About saw: coming back to the photos from one of them, it stays where the reader left it. */
+let aboutLastPath = '';
 
 /**
- * Who I am, at a glance: a few lines across the top; under them, a picture of
- * me with how I work stacked beside it, the picture as tall as the two; and,
- * at the foot, the way to the museum, with whatever room is over left above
- * it. Where there isn't the width, one under another, the picture last.
+ * Who I am, at a glance: a picture of me, and beside it a few lines and how I work, the picture as tall as they are;
+ * a banner across to the museum; and my photos, all of them, under their heading. Where there isn't the width, one
+ * under another, the picture after the words.
  */
+/** About's blocks, as it comes in: the picture, the opening lines, the approaches, the museum, the photos' heading. */
+const ABOUT_IN = { stagger: 55, rise: 12 };
+
 export const AboutSection: React.FC = () => {
-  const root = useRef<HTMLDivElement>(null);
-  const room = usePaneRoom(root);
   const roomy = useRoomy();
-  const picture = useRef<HTMLDivElement>(null);
-  const approaches = useRef<HTMLDivElement>(null);
-  const [across, setAcross] = useState<number | null>(null);
-  const beside = roomy && across !== null && across >= PICTURE_BESIDE;
-  const [width, setWidth] = useState(200);
+  const photography = useRef<HTMLElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const still = !!useReducedMotion();
+  const headIn = useRevealed(head, still, 0.05);
+  const restIn = useRevealed(photography, still, 0.02);
+  const photosAsked = usePhotosAsked();
+  const { pathname } = useLocation();
 
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const look = () => setAcross(el.clientWidth);
-    look();
-    const ro = new ResizeObserver(look);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  // Opened on its photos: there at once if About's only now opening, or by a glide if it was already open. Not coming
+  // back from a photo, though, which finds the grid where it was.
+  const opened = useRef(false);
+  useEffect(() => {
+    const from = aboutLastPath;
+    aboutLastPath = pathname;
+    const el = photography.current;
+    const scroller = el?.closest<HTMLElement>('[data-pane-scroll]');
+    const fromPhoto = /^\/photos\/\d+/i.test(from);
+    // From a photo it was opened from, About was already where the reader left it; from one opened by its address,
+    // it's still at its top, and goes to its photos all the same.
+    let frame = 0;
+    if (photosAsked && el && scroller && (!fromPhoto || scroller.scrollTop === 0)) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const smooth = opened.current && !reduced;
+      // A frame on, once the mosaic's laid out its rows (they wait to know their width), so there's room to go to them.
+      frame = requestAnimationFrame(() => {
+        // Clear of what floats over the top of the glass: a pane's head (a phone's), or a room's top margin.
+        const head = scroller.parentElement?.querySelector('header')?.offsetHeight ?? 0;
+        const clear = head ? head + 8 : parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+        const top = Math.max(0, topIn(el, scroller) - clear);
+        scroller.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+      });
+    }
+    opened.current = true;
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, photosAsked]);
 
-  // The picture's width, chosen so that, as tall as the approaches beside it, it keeps its shape — a narrower
-  // picture leaves them more width, and fewer lines. Then narrower still, if it must be, so About never scrolls,
-  // though never past its tallest shape; and if even that isn't enough, the museum's shelves give up some of their
-  // height.
-  useLayoutEffect(() => {
-    const pic = picture.current;
-    const text = approaches.current;
-    const whole = root.current;
-    const shelves = whole?.querySelector<HTMLElement>('[data-shelves]');
-    if (!beside || !pic || !text || !whole || !shelves) return;
-    let live = true;
-    const fit = () => {
-      if (!live) return;
-      shelves.style.height = '';
-      const row = (pic.parentElement as HTMLElement).clientWidth;
-      const least = Math.round(row * 0.3);
-      const set = (w: number) => (pic.style.width = `${w}px`);
-      let best = Math.round(row * 0.5);
-      let miss = Infinity;
-      for (let w = best; w >= least; w -= 8) {
-        set(w);
-        const off = Math.abs(text.offsetHeight / w - PICTURE_SHAPE);
-        if (off < miss) [miss, best] = [off, w];
-      }
-      set(best);
-      while (room !== null && whole.offsetHeight > room + 1 && best > least) {
-        const next = Math.max(least, best - 8);
-        set(next);
-        if (text.offsetHeight / next > PICTURE_TALLEST) {
-          set(best);
-          break;
-        }
-        best = next;
-      }
-      const over = room === null ? 0 : whole.offsetHeight - room;
-      if (over > 1) shelves.style.height = `${Math.max(SHELVES_LEAST, shelves.offsetHeight - over)}px`;
-      setWidth(best);
-    };
-    fit();
-    document.fonts?.ready.then(fit);
-    return () => {
-      live = false;
-      shelves.style.height = '';
-    };
-  }, [beside, across, room]);
+  useEffect(prefetchPhotos, []);
 
   return (
-    <div ref={root} className="flex flex-col" style={room !== null ? { minHeight: room } : undefined}>
-      <p className="font-sans text-[15px] leading-[1.6] text-charcoal/85 roomy:text-[clamp(14px,1.9vh,16.5px)] roomy:leading-[1.55]">
-        I'm a Bay Area native who grew up in Cupertino. Previously, I was helping marketing teams scale growth via GTM internal tools. My goal in life is to
-        make products that real people use, and help the world be a more beautiful and intentional place.
-      </p>
-      <div className={beside ? 'my-[clamp(16px,2.8vh,24px)] flex gap-6' : 'mb-5 mt-5 flex flex-col gap-5'}>
+    <div ref={head} className="@container flex flex-col gap-[clamp(40px,7vh,76px)]">
+      {/* The picture beside the words, as tall as they are; from 760px across, the two approaches side by side. */}
+      <div className="grid gap-5 @min-[620px]:grid-cols-[clamp(180px,27%,300px)_minmax(0,1fr)] @min-[620px]:gap-x-[clamp(24px,3.2cqw,44px)] @min-[620px]:gap-y-[clamp(20px,3vh,30px)]">
+        {/* Its corners as a selected work's picture's, smoothed 100%. */}
         {PORTRAIT && (
-          <div ref={picture} className={beside ? 'relative shrink-0' : 'relative order-last aspect-[5/4] w-full'} style={beside ? { width } : undefined}>
-            <Squircle
-              radius={beside ? 28 : 24}
-              smoothing={1}
-              shadow="0 10px 24px -12px rgba(0,0,0,0.35)"
-              wrapperClassName="absolute inset-0"
-              className="h-full w-full bg-charcoal/5"
-            >
+          <Squircle
+            radius={pictureCorner(roomy)}
+            smoothing={1}
+            className="relative order-last aspect-[5/4] w-full bg-charcoal/5 @min-[620px]:order-none @min-[620px]:row-span-2 @min-[620px]:aspect-auto @min-[620px]:min-h-[220px]"
+            style={cascade(0, headIn, ABOUT_IN, still)}
+          >
+            <span className="absolute inset-0">
               <PaneImage src={PORTRAIT.preview} alt="Aditya Vishwakarma" onError={fallBackToFull(PORTRAIT.full)} grow="" />
-            </Squircle>
-          </div>
+            </span>
+          </Squircle>
         )}
-        <div ref={approaches} className={beside ? 'flex min-w-0 flex-1 flex-col gap-[clamp(14px,2.6vh,24px)] self-start' : 'flex flex-col gap-5 roomy:gap-6'}>
+        <p style={cascade(1, headIn, ABOUT_IN, still)} className="room-lede font-sans text-[16.5px] leading-[1.55] text-charcoal/85 roomy:text-[clamp(17px,1.3vw,20px)] roomy:leading-[1.5]">
+          I'm a Bay Area native who grew up in Cupertino. Previously, I was helping marketing teams scale growth via GTM internal tools. My goal in life is
+          to make products that real people use, and help the world be a more beautiful and intentional place.
+        </p>
+        <div style={cascade(2, headIn, ABOUT_IN, still)} className="grid gap-5 @min-[760px]:grid-cols-2 @min-[760px]:gap-x-[clamp(24px,3.2cqw,44px)]">
           {APPROACH.map((a) => (
-            <div key={a.title}>
-              <h3 className="font-serif text-[19px] leading-tight text-charcoal roomy:text-[clamp(19px,2.4vh,22px)]">{a.title}</h3>
-              <p className={`mt-2 ${ABOUT_BODY}`}>{a.text}</p>
+            <div key={a.title} className="border-t border-charcoal/10 pt-4">
+              <h3 className={`text-[18px] leading-tight roomy:text-[clamp(18px,1.4vw,21px)] ${HEADING}`}>{a.title}</h3>
+              <p className={`mt-2.5 ${BODY}`}>{a.text}</p>
             </div>
           ))}
         </div>
       </div>
-      <MuseumCard />
+
+      <div style={cascade(3, headIn, ABOUT_IN, still)}>
+        <MuseumBanner />
+      </div>
+
+      <section ref={photography} aria-labelledby="about-photography">
+        {/* Its heading, and on the same line, a line about them. */}
+        <div style={cascade(0, restIn, ABOUT_IN, still)} className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 border-b border-charcoal/10 pb-4">
+          <h2 id="about-photography" className={`text-[clamp(26px,2.4vw,34px)] leading-none ${HEADING}`}>
+            Photography
+          </h2>
+          <p className="font-sans text-[15px] leading-snug text-charcoal/75">— {PHOTOS_CAPTION}</p>
+        </div>
+        <div className="mt-5">
+          <PhotoGrid />
+        </div>
+      </section>
     </div>
   );
 };
@@ -946,13 +1141,17 @@ const CONTACTS = [
   { label: 'Twitter', href: SOCIAL_LINKS.twitter, Icon: Twitter },
 ];
 
-/** Who made the site, and where — as at the foot of every page — kept at the foot of the pane. */
+/**
+ * Who made the site, and where, at the foot of the pane on a phone. In a room it's the maker's mark at the column's
+ * foot instead, beside the controls (SectionRoom.tsx).
+ */
 export const ContactSection: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const room = usePaneRoom(root);
   return (
-    <div ref={root} className="flex flex-col" style={room !== null ? { minHeight: room } : undefined}>
-      <p className="font-serif text-[25px] leading-snug text-charcoal">Feel free to reach out!</p>
+    // On a room's wide glass, kept to a column of its own, the width a list of links wants.
+    <div ref={root} className="flex flex-col roomy:max-w-[620px]" style={room !== null ? { minHeight: room } : undefined}>
+      <p className={`room-title text-[22px] leading-snug roomy:text-[clamp(24px,2.2vw,32px)] roomy:leading-tight ${HEADING}`}>Feel free to reach out!</p>
       <p className={`mt-2 ${BODY}`}>I'm always open to collaboration and new opportunities.</p>
       <ul className="mt-7 divide-y divide-charcoal/10 border-y border-charcoal/10">
         {CONTACTS.map(({ label, href, Icon }) => (
@@ -970,7 +1169,7 @@ export const ContactSection: React.FC = () => {
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-10 font-sans text-[13px] text-charcoal/75">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-10 font-sans text-[13px] text-charcoal/75 roomy:hidden">
         <p>Designed by Aditya</p>
         <p>California {new Date().getFullYear()}</p>
       </div>

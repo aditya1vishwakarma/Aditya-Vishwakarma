@@ -63,7 +63,14 @@ const Mark: React.FC<{ children: React.ReactNode }> = ({ children }) => (
  * on the tree sends the gust. The music has no key: it only plays when it's
  * turned on here.
  */
-const Controls: React.FC<{ margin: number; compact: boolean; onGust: () => void; onSeason: () => void; className?: string }> = ({ margin, compact, onGust, onSeason, className = '' }) => {
+const Controls: React.FC<{ margin: number; compact: boolean; stackWidth: number; onGust: () => void; onSeason: () => void; className?: string }> = ({
+  margin,
+  compact,
+  stackWidth,
+  onGust,
+  onSeason,
+  className = '',
+}) => {
   // const muted = useMuted();
   const touch = useTouch();
   const dark = useTheme() === 'dark';
@@ -74,8 +81,10 @@ const Controls: React.FC<{ margin: number; compact: boolean; onGust: () => void;
   const left = inset + safe.left;
   const row = navHeight(compact);
   const opens = touch ? OPENS.touch : OPENS.keys;
-  // On a phone, the nav at home is only its menu button: the open list stops short of it.
-  const open = touch ? `min(${OPEN.touch}px, calc(100vw - ${left + navMenuWidth + 10 + inset + safe.right}px))` : `${OPEN.keys}px`;
+  // On a touch screen, the open list stops short of the sections' stack at the top right (`SectionStack`), whose
+  // letters end on the margin, not the nav's inset. Until it's measured, short of where the menu button was.
+  const nav = stackWidth ? margin - inset + stackWidth : navMenuWidth;
+  const open = touch ? `min(${OPEN.touch}px, calc(100vw - ${left + nav + 10 + inset + safe.right}px))` : `${OPEN.keys}px`;
 
   // Closed, as wide as its word: measured, so the width has something to open from.
   const label = useRef<HTMLButtonElement>(null);

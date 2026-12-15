@@ -4,9 +4,11 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 ## One page
 
-- Every address except the museum's (`/#/mindmuseum`) renders the one page, `components/Home/HomeHero.tsx`. The address says what the pane shows. The table of addresses is `components/Home/routes.tsx`.
-- Old addresses keep working: `/#/works/…` and `/#/blog/…` open that piece, and `/#/works` and `/#/blog` open the lists. A piece that's been renamed keeps its old address too (`MOVED` in `routes.tsx`). An address the site doesn't have goes home.
-- Links within the site are hash links (`#/works/placemarks`). The page routes them itself, so the pane's Back and the browser's back button agree.
+- Every address except the museum's (`/mindmuseum`) renders the one page, `components/Home/HomeHero.tsx`. The address says what the pane shows. The addresses are in `components/Home/addresses.ts`, and what each opens is in `components/Home/routes.tsx`.
+- Addresses are plain paths, with no `#`: `/works/placemarks`. The site is on GitHub Pages, which can't answer every path with the one page, so the build writes a copy of it at each address (`devtools/route-pages.ts`, run by `vite.config.ts`), and `404.html` for any other. Nothing to set up in GitHub or Cloudflare.
+- Old addresses keep working: `/works/…` and `/blog/…` open that piece, and `/works` and `/blog` open the lists. A piece that's been renamed keeps its old address too (`MOVED`), as do the old redirects (`REDIRECTS`, both in `addresses.ts`). An address the site doesn't have goes home.
+- The old hash addresses (`/#/works/placemarks`), from before, are turned into their paths as the page loads (the first script in `index.html`), so a link shared then still lands.
+- Links within the site are plain links (`href="/works/placemarks"`). The page routes them itself, without loading again, so the pane's Back and the browser's back button agree. A link to a file (an image, a prototype's page) is left to the browser.
 - To add a project or a post:
   1. Write its page under `pages/works` or `pages/blog`, using `WritingLayout` and `Prose`.
   2. Give it an entry in `constants.ts` (`PROJECTS` or `BLOG_POSTS`, with its `path`). The piece reads its details from there: its subheading (a project's `description`, a post's `excerpt`), date, role or read time, category, and a project's `tools`. A prop on `WritingLayout` overrides any of them.
@@ -16,30 +18,23 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 ## The pane's states
 
-1. **Collapsed (home).** No pane: the scene, the name and the title, with the nav in the top right.
-2. **contentSelect (a section's list).** Chosen from the nav.
-   - **Look:** frosted glass (a 60% tint), below the nav.
-   - **Width:** as wide as the section needs: wide (two thirds of the screen), medium or narrow. Narrow widens a little on a big screen (a fifth of it, 420–520px) so it never reads as a sliver. About takes its own share instead: 41% (see About).
-   - **Height:** Work and Photos reach the bottom margin. On a desktop, the others stop where their content does (`SECTIONS` in `HomeHero.tsx`):
-     - **About, Writing and Contact are only as tall as what's on them** (`fits`), up to the room, then they scroll. Each is laid out unseen, off the screen, at the width its glass will have (`PaneMeasure` in `SectionPane.tsx`), so the glass takes its height before it moves and nothing on it is laid out again. It's measured again as fonts land and the window resizes.
-     - Writing's pane is as tall as every post, whichever category is chosen, so choosing one never moves the glass.
-     - Shorter than the room, a pane keeps its top under the nav and its right edge on the margin; its foot lifts off the margin.
-     - A phone's pane fills the screen, whatever's on it.
-   - **Head:** the section's name, open out (Work and Photos), and close. A section's line about itself (Photos, Writing) sits directly under its name, as the first thing on the glass, and scrolls away under the head.
-   - **Work's name** scrolls away with its list rather than staying in the head, so it never stacks over Un-Selected Works. Only the buttons stay, and only the glass's top edge blurs.
-   - **Scene:** it keeps drawing, the camera slides so the tree stays in view beside the pane, and the wind settles.
-   - **The field calms:** of the daisies that sway, only 5% go on swaying, while the tree sways on. They settle one at a time over about 2.4s, and take it up again at home (`FLOWERS_BESIDE` in `components/Maple/MapleScene.tsx`).
-3. **contentView (a piece open to read).** Chosen from a list: a project, a post, or a photo from the expanded view.
-   - **Look:** the glass thickens to 90% solid over about 0.9s. A project or a post takes the whole screen, square-cornered, inside the safe area, its glass's tint keeping the scene showing through; a photo fills the screen inside the reading margin.
+1. **Collapsed (home).** No pane: the scene and the name, with the sections stacked in the top right (see Nav). The title (Product Manager, Based in San Francisco) is put away for now: commented out in `HeroText` (`HomeHero.tsx`), and laid out with the name again if it's brought back.
+2. **contentSelect (a section's list).** Chosen from the sections' stack (on a phone, its menu).
+   - **On a desktop or a tablet (`roomy`), a section opens as a room,** across the whole screen, not on a pane: see Rooms. There are no list panes there any more, and nothing resizes between sections.
+   - **On a phone,** its list is on a pane: frosted glass (an 84% tint), filling the screen below the menu button, whatever's on it.
+     - **Head:** the section's name and close. A section's line about itself (Writing) sits directly under its name, as the first thing on the glass, and scrolls away under the head.
+     - **Work's name** scrolls away with its list rather than staying in the head, so it never stacks over Un-Selected Works. Only the buttons stay, and only the glass's top edge blurs.
+     - **Scene:** it keeps drawing behind, the wind settles, and the clouds thin away (see Clouds). Of the daisies that sway, only 5% go on swaying, while the tree sways on. They settle one at a time over about 2.4s, and take it up again at home (`FLOWERS_BESIDE` in `components/Maple/MapleScene.tsx`).
+3. **contentView (a piece open to read).** Chosen from a list: a project, a post, or a photo from About's photos.
+   - **Look:** the glass thickens to 94% solid over about 0.9s (`--glass-veil` over the tint). A project or a post takes the whole screen, square-cornered, inside the safe area, its glass's tint keeping the scene showing through; a photo fills the screen inside the reading margin.
+   - **Over a room** (desktop and tablet), it's on the pane, which slides in over the room from the right and out again to it. The room stays where it was under it, scrolled as the reader left it, and isn't drawn once the glass has thickened over it.
    - **Head:** the same for everything, Back (to the list) and close. The exception is a project or a post split in two (see Content pages), which draws its own Back and Home in its left column; the pane's head steps aside for it (`ownHead` on the card).
-   - **Nav:** it moves up off the screen.
+   - **Nav:** the sections' stack (on a phone, the menu button) moves up off the screen.
    - **Scene:** it stops drawing once the glass has thickened, and starts again when the pane leaves this state. The camera doesn't move.
-4. **expandedView (a list opened out).** A list's open-out button (Work, Photos). It isn't about reading one piece, but it works as contentView does: the reading margin, the thickened glass, Back and close, the nav away and the scene stopped. Back returns the list to its own size. The list's name and line about it head the list itself.
+4. **expandedView** (a list opened out to fill the screen: Work's, and Photos' grid) is retired: a room is already as wide as the screen leaves it, and the photos are About's. Its code is kept in `archive/section-panes/`.
 
-**A photo** opens in the pane it was chosen in:
-- **From the list:** in the list's own pane, at the same size, so the glass never resizes for it. The head becomes Back, open out and close, and the scene pauses while the photo is up.
-- **Opened out from there:** the same photo in contentView, as if chosen from expandedView. Back goes to the grid, in expandedView.
-- **From expandedView:** in contentView.
+**A photo** opens from About's photos, in contentView. Back goes to them, as the reader left them.
+- **Out of its cell, and back** (desktop and tablet): the pane opens out of the photo's cell in the mosaic rather than sliding in — clipped to the cell (its 4px corners) and opened to its box on the pane's spring — while the photo itself flies from the cell to its place, on the preview the cell had already decoded, the full photo coming in over it (`open` on the card, `PhotoPiece` in `sections.tsx`). The cell is hidden while its photo's out. Back or Escape reverses it: the glass closes round the cell and the photo flies home into it (`usePaneClosing`), if the cell's on the screen; if not, the pane slides away as before. Once closed it's held closed and hidden until it's taken away, so there's never a frame of the whole pane between.
 - **Between photos:** a plain quick fade, not the notecard's turn.
 - **On a touch screen** (a phone, or a tablet without a mouse), a photo is handled by touch (`components/Home/photoGestures.ts`):
   - No arrow buttons. They're still there for screen readers.
@@ -51,21 +46,21 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 **The head** floats over what's on the glass. Whatever scrolls up under it blurs away progressively (three layers of blur, strongest at the top), with a touch of tint once anything is under it. Its height is fixed for each look, so nothing on the glass jumps.
 
 **Navigating:**
-- Escape goes up one level: from a piece, a photo or expandedView to the list, then from a list to home.
+- Escape goes up one level: from a piece or a photo to its list (a photo's is About), then from a list or a room to home. With a room's controls open, it closes them first.
 - Back goes back through the history when the list is where the reader came from, and otherwise to the list.
 - Stepping between photos replaces the history entry, so Back still goes straight to the grid.
 
 ## Margins
 
 - **Desktop:** one margin, 36px, on every edge.
-  - The nav pill's top and right edges sit on it.
-  - A list's pane has its right edge on it, and its bottom edge too unless what's on it is shorter than the room (Writing, Contact and About; see contentSelect's height).
-  - The name's and the title's last baselines sit on it.
-- **contentView and expandedView:** the pane comes nearer, 18px from every edge, for the room. Nothing else is there to line up with, since the nav has gone.
-  - **A project or a post** has no margin: its pane takes the whole screen, with square corners (a layout of its own, `piece` in `HomeHero.tsx`, so coming to one from expandedView is still a move).
+  - The sections' stack: at home, its words' letters end on the right margin; beside a pane, they start on the left one. Its first row's top is on the top margin, level with the controls' pill. Each word's pill hangs past the margin by its own padding.
+  - The name's last baseline sits on it (and the title's, when it's there).
+- **contentView:** the pane comes nearer, 18px from every edge, for the room. Nothing else is there to line up with, since the nav has gone.
+  - **A project or a post** has no margin: its pane takes the whole screen, with square corners (a layout of its own, `piece` in `HomeHero.tsx`).
+- **A room** has no margin either: its column and its glass run to the screen's edges, inside the safe area. The column's names and the glass's first line start on one line, 28–44px down by the screen's height (see Rooms).
 - **Phone:**
   - The type sits on a 24px margin.
-  - The nav and the pane sit 14px from the edges (`navPlace` in `components/Layout/Navbar.tsx`).
+  - The menu button and the pane sit 14px from the edges (`navPlace` in `components/Layout/Navbar.tsx`). The sections' stack, at home, is type: its letters end on the 24px margin, and its first row is level with the controls' pill.
   - In contentView the pane takes the top as well, still 14px in.
 - **Edge to edge:** the page is drawn under a phone's status bar, notch and home bar (`viewport-fit=cover` in `index.html`), so the scene fills the whole screen.
   - Everything placed on the margins is placed inside the safe area: the nav, the controls, the pane and the type, each on its margin plus the inset on that side.
@@ -82,13 +77,13 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 ## Breakpoints
 
-- **Phone layout for the pane and the nav** (the pane filling the screen, the nav behind a menu button): a screen narrower than 740px, or shorter than 500px, which is a phone held sideways (`isCompact` in `constants.ts`).
-- **The lists** follow the pane. Where it fills the screen over the tree, they get the phone's rows; where it sits beside the tree (a tablet and up), the desktop's tiles and rows. Tailwind's `roomy:` variant (`index.css`) is that same split, 740px wide and 500px tall, the other side of `isCompact`: keep the two together.
-- **The name and title** arrange by width alone.
-  - From 740px wide, they always share one baseline on the bottom margin: the name at the left, the title at the right. A phone held sideways does this too.
+- **Phone layout for the pane and the nav** (the pane filling the screen, and with one open, the sections behind a menu button): a screen narrower than 740px, or shorter than 500px, which is a phone held sideways (`isCompact` in `constants.ts`).
+- **The lists** follow the layout. On a phone's pane, over the tree, they get the phone's rows; in a room (a tablet and up), the desktop's tiles and rows. Tailwind's `roomy:` variant (`index.css`) is that same split, 740px wide and 500px tall, the other side of `isCompact`: keep the two together.
+- **The name** (and the title, when it's there) arranges by width alone.
+  - Alone, the name sits at the bottom left, set back to fit between the margins wherever it would run past them (`--fit`). In capitals it's wider than it was: 1105px of a laptop's 1512.
+  - With the title, from 740px wide, they always share one baseline on the bottom margin: the name at the left, the title at the right. A phone held sideways does this too.
   - Where they'd run into each other (an iPad, a smaller window), both are set smaller, in proportion, until they fit with 48px between. The title goes no smaller than 13px, and past that only the name shrinks (`--fit`, worked out in `HeroText` in `HomeHero.tsx`).
-  - Below 740px, the title stands above the name, flush left, and the name runs from the left margin to the right one: 15vw would carry Switzer's *Vishwakarma* past the right margin (to 6px from the edge at 420px wide), so it's set back to fit the room between the margins (`--fit` again).
-  - Whenever the title is under 24px, it gets the deeper haze and tighter shadow that small text needs.
+  - Below 740px, the title stands above the name, flush left, and the name runs from the left margin to the right one: 15vw would carry *VISHWAKARMA* past the right margin, so it's set back to fit the room between the margins (`--fit` again).
 - **A piece splits in two** from 1024px wide and 500px tall (an iPad on its side and every desktop), Tailwind's `split:` variant (`index.css`) and `SPLIT_QUERY` (`constants.ts`): keep the two together. Narrower, it's stacked. Within either, writing goes by width, Tailwind's `md:` (740px and up).
 - **Type scales with the screen** rather than jumping at breakpoints:
   - the name: a tenth of the width, never more than a quarter of the height, then smaller if it must be to fit beside the title; on the phone layout, the width between the margins, never more than a fifth of the height
@@ -104,12 +99,20 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 ## Motion
 
+- **A room never changes size between sections:** only what's on its glass changes (see Rooms). On a phone, and for what's read, the pane still moves as below.
 - **Nothing on the glass is laid out again while the glass changes size.** Content reflowing during a resize stalls the main thread, badly in Firefox.
   - The glass sets off at once (0.44s). Meanwhile what was on it fades out (0.16s), held at the width it had.
   - The next card is built during the move, at the width and height it will have (`usePaneHeld` gives the height), and fades in as the glass lands. It's laid out once, never again frame by frame. It's built unseen during the move rather than after, because building it after the glass lands puts its cost in the very frame where it starts to fade in.
 - **The order, every time:** the glass moves, then the card comes in, then its pictures. Opening Photos out takes about 0.8s: the glass in 0.44s, then the grid, with the 32 photos on it if they're in hand (see Photos), by about 0.6s.
 - **New content at the same size:** the next card is built beneath the old one as soon as the old one starts to leave, and comes in once it has gone (the notecard turn). Building it can't hold the turn up.
+- **A piece opened from a room's list opens out of the room's column** (split in two; `stack` on the card, `STACK` in `SectionPane.tsx`):
+  1. The column widens from the room's width to the piece's (0.3s), turning to its grey over the room's own column, whose names fade from under it, and its Back and Home and rule come up on it.
+  2. The piece's column comes in from the left: the title leading, on its spring, then the line under it and the details.
+  3. The page comes out from under the column to the glass's edge (0.62s), as a card drawn from the bottom of a stack, its edge shaded until it lands. The pane's clip and the page share one curve for each step, so the glass's edge and the page's travel together.
+  - **Back to the room reverses it:** the page slides back under the column and the column's parts go to the left (0.36s), then the column narrows to the room's (0.22s) and gives back to it as the pane goes; the room's names come in again.
+  - A piece reached by its address, or from the pieces either side, still slides as below. So does every piece on a tablet held upright, where it isn't split.
 - **A piece is pulled across** instead of turning, its title first, as if a hand had hold of it (`slide` on the card, `PULL` in `WritingLayout.tsx`).
+- **A piece's code, once loaded, is drawn the moment it's opened** (`page` in `routes.tsx`), not through `lazy`, which would hold it back up to 300ms even so and leave its opening with nothing on it.
   - **Its card only fades** (0.15s in, 0.26s out), so the column's furniture — its grey, Back and Home, its rule — stays put from one piece to the next. The piece moves its own parts: the title, and the rest (the line under it, the details, and the page).
   - **Coming:** the title springs in from 120px to the right, lively (a spring of 0.5s, bounce 0.32), overshooting a few pixels and settling; the rest follows 0.09s behind from 72px, on a softer spring (0.62s, bounce 0.18), so it lands last. Going back to the piece before (its link's `turn`), all from the left.
   - **Going:** the title's pulled away first, 80px the other way from the piece coming, in 0.18s; the rest 0.05s after it, 40px, in 0.22s. The next piece's parts start 0.1s after the last one's start to go.
@@ -128,25 +131,26 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
   1. The meadow, painted by `index.html` itself, by day or night, before any script has loaded. Its colours are `MEADOW` and `EDGES` in `HomeHero.tsx`: keep them together. The museum's address skips it.
   2. The name, then the title, in the first, small bundle. They fade up by 1.65s from when the fonts are in (or 0.9s without them), in opacity alone, so they keep moving while the scene is built (`home.css`).
   3. The scene, in a chunk of its own with three.js (`SceneCanvas.tsx`). It's fetched from the start, and fades up over the meadow as soon as it has drawn.
-  4. The nav, as soon as the name's up: 1s after the type starts (`NAV_AFTER_NAME_MS`), whether or not the scene has come. It shows the page can be got around while the rest is still loading.
+  4. The sections' stack, as soon as the name's up: 1s after the type starts (`NAV_AFTER_NAME_MS`), whether or not the scene has come. It shows the page can be got around while the rest is still loading. It lifts into place as its words' ink fades up (see Nav).
   5. The controls, once the title is up and the scene has been up for a second, since they act on the scene. They wait no longer than 4s after the type starts (`CONTROLS_LATEST_MS`), for a scene that's slow or never comes. Neither the nav nor the controls wait at all with a pane open.
-  6. Once the page is idle: the off-screen measuring of the lists that `fit` (at once, if a pane is open), the code of the pieces and the museum, the gallery's previews (see Photos), and last, About's two pictures.
+  6. Once the page is idle: the off-screen measuring of the lists that `fit` (at once, if a pane is open), the code of the pieces and the museum, the gallery's previews (see Photos), and last, About's pictures.
 - **What's loaded apart from the page** is wrapped in `LoadGuard` (`components/UI/LoadGuard.tsx`), so a chunk that fails, or a screen with no WebGL, costs only that part, not the whole page.
 - **The name and title's entrance animates opacity alone.** No masks, filters or paired transforms: those stick, or slide the letters about, while the scene is being built.
-- **About's two pictures** are fetched on every screen, except on a connection saving data. The portrait, once decoded, comes in with its card, with no wait and no fade of its own (`ahead` on `PaneImage`). It's the one exception to the glass, card, pictures order, and only because it costs nothing by then. Opened before it's decoded, it comes in as any other.
+- **About's pictures** (the portrait and the museum's shelves) are fetched on every screen, except on a connection saving data, and as soon as About is pointed at; its photos are the gallery's previews (see Photos). The portrait and the photos, once decoded, come in with their card, with no wait and no fade of their own (`heldImages` in `sections.tsx`). They're the one exception to the glass, card, pictures order, and only because they cost nothing by then. Opened before they're decoded, they come in as any other.
 - **A piece's code and the museum's** are fetched at idle on a connection that's neither slow nor saving data. The museum's images wait until it's opened.
 - **A pane's pictures wait for the glass to land and the card to come in** (`usePaneSettled`, per card). A photo after a photo doesn't wait, so stepping through them stays quick.
 - **They come in four a frame**, in the order they're laid out, so the browser never decodes and draws a whole grid in one frame. Each fades up only once it's decoded.
-- A section's pictures start loading when its nav item is pointed at or focused (Work, Photos).
+- A section's pictures start loading when its word in the stack is pointed at or focused: Work's, and About's, which on a desktop starts Photos' previews too. On any screen, pointing at About's photos, or touching them, starts the rest.
 - Content images use `decoding="async"`, so a large picture never holds up a frame.
 - A pane's pictures are never `loading="lazy"`: they're all in view once the pane rests, and Safari can leave a lazy picture in a clipped frame unloaded. Prefetched pictures are decoded ahead too.
-- The scene draws 30fps in calm air and 60fps during a gust or a camera move. It draws nothing while contentView covers it.
+- The scene draws 30fps in calm air and 60fps during a gust or a camera move. It draws nothing while contentView covers it: then it's a still picture, drawn again only while something it shows changes (the season, the night) and until that's done (`Settling` and `wake` on the `Pacer` in `MapleScene.tsx`). In a room it goes on drawing at its calm pace, as the tree sways in the column. Everything a room does besides — its edges, its cascades, its pointer, the cards' shuffle, the flights — is the page's, never the scene's: none of it asks the scene for a frame.
 
 ## Pointing at things
 
 - **The home screen isn't selectable:** a stray tap, a double tap or a long press on a phone highlights nothing, and there's no grey tap flash. What's on the pane can still be selected and copied (`.hero` in `home.css`).
 - **Lifting:** a row or tile pointed at, or tapped, is lifted onto the site's off-white, `--color-background` (#FBFAF8) at 80%. It's not a green tint, and titles don't turn green.
-- **In expandedView** the glass is nearly that colour already, so a faint grey edge and a soft shadow show the lift as well.
+- **Over a picture, the pointer is an iPad's circle** (`components/UI/MediaCursor.tsx`): with a mouse or a trackpad, wherever it rests on a photo or a video — About's mosaic, the filmstrip, a photo open on its own, a piece's pictures and galleries, Work's tiles — the arrow gives way to a soft translucent circle, 22px, mid-grey at half with a faint light rim and a soft shadow, so it reads on any picture. It grows in from a dot as it comes onto the picture, follows with a touch of give, dips to 82% as it's pressed, and shrinks away as it leaves, the arrow back at once. The arrow's hidden over pictures by a static rule (`home.css`), so nothing's restyled as the pointer comes and goes. Not on a touch screen, not over a frame (a prototype's, which the page can't see into), nor a picture under 32px, nor anything inside `[data-no-media-cursor]`.
+- **On the thickened glass of contentView** (the pane's `view` look) the glass is nearly that colour already, so a faint grey edge and a soft shadow show the lift as well.
 - **Arrows:** a card's arrow slides in on hover, or on a tap. On a selected work's tile it sits in the bottom-right corner.
 - **Tapping a row** (Work and Writing, on any touch screen) lifts it as pointing at it does, so it's plain which was chosen (`useTapLift` in `sections.tsx`):
   - It lifts 70ms after the finger lands, so a list scrolled by a finger on a row doesn't flash, or as the finger comes up, for a quick tap. A scroll lets it go.
@@ -162,15 +166,25 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 - **A piece is square throughout,** as its full-screen glass is: its pictures, galleries and their controls, video, embeds, callouts, code, tables, and the lift under the pieces either side have no rounded corners. Only the reading-progress ring on a phone, which is the pane's, is round.
 - **Smoothing:** anything nested in the pane's squircle corners is smoothed 100% too (`Squircle`, smoothing 1).
   - A selected work's tile: its picture's 18px corners plus 10px of padding make 28px.
-  - The way to the museum isn't nested in the pane's corners: it keeps to the column, as the portrait above it does. Its lift reaches 12px past the column, at 28px corners (18px on a phone), the same as a selected work's tile.
+- **About's pictures:** its portrait and the museum's banner are cards on the glass, as a selected work's picture is: 18px corners smoothed 100% (12px on a phone; `pictureCorner` in `sections.tsx`), the banner's cut on a card inside it so its focus ring isn't cut away. Its photos have only enough corner to take the edge off: 4px (`PHOTO_CORNER` in `sections.tsx`). A photo open on its own, larger, has 6px; the filmstrip's, 3px.
 
 ## Nav
 
-- A frosted pill on the margins, 43px tall: 5px of glass round each link's own pill.
-- The open section's link sits on a white pill, which slides from link to link as the section changes. Pointing at a link shows a fainter pill.
-- **In dark mode** the pills that sit on the sky (the nav's, its menu with a pane open, and the controls') aren't the panes' slate, which sinks into the night sky. They're the day's cream frost, thinner: 16% where the day's is 60% (`--glass-pill-tint` in `index.css`).
+- **The sections, stacked** (`components/Home/SectionStack.tsx`): About, Work, Blog and Contact, one under another, as words on the scene rather than links on glass. Photos isn't among them: it's reached from About (see Photos).
+  - **Set as the hero's title is:** Switzer, medium, in capitals, tracked out 0.2em (0.18em on a phone), at the title's size (`clamp(15px, 2.8vmin, 24px)`; on a phone `clamp(13px, 4vmin, 17px)`), plain on the scene, with no shadow or haze (`.hero-stack-link` in `home.css`).
+  - **Inked by what's behind them:** white on the sky, and dark wherever a cloud is behind them, part of a letter by part, following the cloud as it drifts (`StackWord` in `SectionStack.tsx`). Each word's own letters are clear; over them lies a layer cut to their shape (a mask drawn from the same face, size and tracking) that re-colours the scene behind it with a `backdrop-filter` (`.hero-stack-ink`): grey, then a hard step at about a cloud's brightness (the sky's about 0.67, a cloud's 0.9 and up), soft enough to follow a cloud's feathered edge, then turned over, so the sky, the tree and the hill come out off-white and a cloud a soft grey (`#6E6E6E`, 5:1 on a cloud): lighter than the ink a word takes as it's pointed at, so a word over a cloud never looks chosen. The browser does it every frame, on the GPU. By night there are no clouds, so it's white throughout. The open section's word, on the white pill, is plain ink, with no layer.
+  - **Nothing that holds a word may fade or clip** (`opacity` below 1, `clip-path`, `filter`, `mask`): any of them cuts the word's layer off from the scene, and it draws nothing. So the words fade by their layer's own last step (`opacity()` in the filter), each pill fades by its own opacity in a layer of its own, and the stack arrives by a lift alone (`hero-stack-in`).
+  - Where `backdrop-filter` isn't there, the words are plain off-white.
+  - **Each row** is as tall as the old pill was, 43px (46px on a phone), so the first is level with the controls' pill, with room between the rows (`clamp(8px, 1.6vmin, 16px)`; 2px on a phone, whose rows are already as tall as a finger wants).
+  - **At home** they stand at the top right, right-aligned, their letters ending on the margin.
+  - **With a room open** (a desktop or a tablet) they step aside: they fade where they stand (0.16s), as the room's own names come in down its column (see Rooms), and come in again from the right, 0.3s after the room starts to go (`gone` on `SectionStack`). The word that was pressed doesn't fade: it flies to the column and becomes the room's lit name, and back again going home (`hide` on `SectionStack`, `NameFlight.tsx`). Not with reduced motion: then they're simply there, or gone.
+  - **Reading** (a piece, a list opened out, a photo) they go up off the screen, and come back.
+- **Pointing at a word** (with a pointer that hovers), or tabbing to it, grows it by 8% from its margin's side, so its letters stay on the margin (0.46s, easing out long), and turns it ink by day and gold (`#F2CF6B`) by night, its ink layer fading out under the colour (0.32s; `--stack-hover` in `home.css`). Not on a touch screen, where a tap opens the section at once, and not the open section's word. No pill under it.
+- The open section's word sits on the white pill, in ink, which slides from word to word as the section changes. It's a squircle smoothed 100% with small corners, 11px (12px on a phone), not a round-ended pill. Pressing the open section's word closes its pane.
+- **In dark mode** the pills that sit on the sky (a phone's menu button and its menu, and the controls') aren't the panes' slate, which sinks into the night sky. They're the day's cream frost, thinner: 16% where the day's is 60% (`--glass-pill-tint` in `index.css`).
   - That stands them off the night sky by the same step as by day: about 0.137 in OKLCH lightness, a pill of about `#394E89` on the sky's `#1D2A50`, as the day's `#ADE4FB` stands on `#69B8EA`. White type on it keeps over 7:1.
-- **On a phone** the links fold into a menu under a button reading *Menu*, in the top right on every screen; with a pane open, the small name sits beside it, to go home. The button is 72 × 40 in 3px of glass, and reads *Close* while the menu is open, in the same place.
+- **On a phone** the stack is there at home, in the top right. A pane fills the screen, so with one open the sections fold into a menu under a button reading *Menu*, in the top right, with the small name beside it, to go home (`components/Layout/Navbar.tsx`). The button is 72 × 40 in 3px of glass, and reads *Close* while the menu is open, in the same place.
+- The frosted nav pill a desktop had before (the small name and every section, in the top right) is kept in `archive/nav-pill/`.
   - **Opened,** the menu has a section pane's top, 12px below the nav (`navGap`), its right edge, 14px in, and its corners, 30px smoothed 100% (`Squircle`, its shadow outside the cut), so over an open pane it lies on the pane's top right exactly.
   - **Its width:** on a phone held upright (under 480px wide) it's the pane's, 14px in on both sides. On anything wider (a phone on its side, a narrow window) it keeps to 360px, a menu's width rather than a pane's, so over a pane its left edge and foot both stand clear on the pane and it reads as a layer of its own. It's only as tall as its rows. The scene dims behind (14%). A tap anywhere else, or Escape, closes it.
   - Each link is a row across the glass's whole width, 56px tall, its name in Switzer, medium, at 24px (as tall as Newsreader was at 28px), tracked in 0.01em, centred. A tap anywhere on the glass lands on a row. The rows are smoothed 100% too, at the glass's 30px less its 8px of padding, as far as a 56px row allows (`squirclePath` holds full smoothing to 14px there). The open section's row sits on the white pill, cut to the row.
@@ -178,13 +192,12 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 ## Work
 
-- **Selected Works**, the pane's title, is a grid of tiles. Each is a picture over its name, what it is, and a line about it, wrapping within the tile. Its date is kept to the piece itself.
-  - The columns follow the room the list actually has, using container queries: one, then two (from 440px), then three (from 680px). In expandedView, four from 920px.
-  - **Past three selected works** (four in expandedView) the row becomes a horizontal carousel that snaps to each tile, with a sliver of the next one showing so it's plain there are more.
-- **A rail on the right** marks the two parts, Selected and Un-Selected: a line for each, as long as the part is tall, with its name set vertically along it. The part in view is darker, and each is a way to jump there. Any list can have one: mark its parts with `data-pane-part` and pass `parts` on its card.
+- **Selected Works**, the list's title, is a grid of tiles. Each is a picture over its name, what it is, and a line about it, wrapping within the tile. Its date is kept to the piece itself.
+  - The columns follow the room the list actually has, using container queries: in a room, one, then two (from 440px), then four (from 920px), never three, so four works sit as two rows of two or one of four. On a phone's pane, one, two, then three (from 680px).
+  - **Past four selected works** in a room (three on a pane) the row becomes a horizontal carousel that snaps to each tile, with a sliver of the next one showing so it's plain there are more.
+- **A rail on the right** (a phone's pane) marks the two parts, Selected and Un-Selected: a line for each, as long as the part is tall, with its name set vertically along it. The part in view is darker, and each is a way to jump there. Any list on a pane can have one: mark its parts with `data-pane-part` and pass `parts` on its card. A room has none: its glass is wide enough to see both parts coming.
   - The rail takes the scrollbar's place: a pane with one hides its scrollbar (`data-rail`, in `home.css`). It still scrolls by wheel, touch and keys.
   - **The rail has room of its own:** the list's right-hand padding grows by `railRoom` (`SectionPane.tsx`), about 19–29px depending on the screen's width, and 22px on a phone.
-    - On a desktop the pane is that much wider, so the list keeps its width. A row lifted under the pointer, which reaches 16px past the list's edge, still stops 10px short of the rail.
     - A phone's pane is the screen's width, so there the list gives the room up. A selected work's row, lifted by a tap, reaches 8px past the list's edge and stops 10px short of the rail; the cards keep to the edge.
     - Selected Works, in the head's row, keeps clear of the head's buttons rather than of the rail's room, so it stays on one line on a 375px phone.
 - Tiles and their pictures have 100%-smoothed (squircle) corners, and so does the lift.
@@ -194,44 +207,64 @@ The site is one page: the maple scene, and a pane over it. These are the rules i
 
 - Its line about itself points to the Substack.
 - Under it, a compact filter by category. The chosen chip sits on a pill, as the nav's open section does.
-- On a desktop its pane is as tall as all its posts, and no wider than 880px (`WRITING_MOST`), about a third of a 27" display: 696×708 at 1512×860, and 880×708 on a 27". On a short screen (1280×720) the posts are taller than the room, so it fills the height and scrolls.
+- In a room it's on the same glass as every other section, at the same width (`.room-flow`), each post's line kept to 60 characters.
 
 ## About
 
-- Smaller type, sized by the screen's height on desktop.
-- **Its pane takes 41% of the screen's width on a desktop** (`ABOUT_SHARE` in `HomeHero.tsx`), and never less than 620px, the 41% of a 1512px laptop (`SHARE_LEAST`).
-  - 41% is the least share at which About fits without a scroll on a laptop (1512×860) and a desktop (1920×1080), with the picture at a natural size. Narrower, its lines run on: at a third of the screen it still scrolls about 50px on a laptop. Keeping the picture at 1.15:1 everywhere would take 47%.
-  - The floor keeps a smaller window's About laid out as the laptop's: 1280×720 fits without a scroll.
-  - Like Writing and Contact, it's only as tall as what's on it. It hugs its content at 1920×1080 (787×692) and on a 27" (1050×730), and the scene shows below. On a laptop it fills the room (620×729).
-- **The opening lines** run across the top.
-- **Below them, on desktop and tablets** (about 400px of room and up): a picture of me in a squircle on the left, with the two approaches stacked on the right. The three are one group.
-  - The picture is exactly as tall as the two approaches: its bottom edge is level with the last line of "how". Its width is chosen so it's a little taller than it's wide (about 1.15:1), at 30–50% of the row.
-  - Where About would scroll, the picture narrows, giving the approaches more width and fewer lines, but never past 1.5:1 (`PICTURE_TALLEST`). It's 207×270 on a laptop. It never grows to fill space.
-  - The spacing tightens with the screen's height.
-  - A small window (890×692 or so) still scrolls a little, since the text alone is taller than the room.
-- **On a phone**, everything stacks: the opening lines, the "what", the "how", then the picture, full width.
-- **The way to the museum** sits at the foot, on the column's margins like everything above it. It has no card at rest:
-  - "Step Inside: My Mind Museum", in moss: an invitation, so it reads as something to press. Its arrow slides in on hover; on a touch screen it's always shown.
-  - Under it, the museum's shelves themselves, as wide as the column, straight on the glass, their edges fading into it (`public/museum/shelves.webp`, about 24 KB).
-    - The cut-out is two renders of the museum, on a black wall and a white one, with what differs kept as transparency. The room's own shadows are left out, since they pooled into smudges on the glass. A soft drop shadow, worked out from the outline, stands the shelves off the glass instead.
-    - They're a quarter of the column's width tall (120–300px), so they keep their shape as it widens.
-    - On a short screen, once the picture has narrowed as far as it goes, they give up height, down to a 64px band (`SHELVES_LEAST`), so About still fits. At 1280×720 they're 105px.
-  - Pointing at it lifts it all onto the off-white, reaching 12px past the column, as a list's rows do.
+- **No name of its own on the glass in a room:** the column's lit name says where the reader is, and About's first lines are its own.
+- **At the top:** a picture of me at the left, and beside it the opening lines across, with the two approaches under them side by side (from 760px across) under a rule each. The picture is as tall as the words beside it, 27% of the row's width (180–300px), cropped to fill. Its top, the opening lines' capitals and the column's first name all start on one line (`text-box` trimmed to the capitals).
+- **Below a 620px row** (a phone, an iPad held upright), one under another: the opening lines, the approaches, then the picture, full width.
+- **The museum:** a banner across the column, the way into the Mind Museum (`MuseumBanner` in `sections.tsx`): *Step inside* in small capitals over *My Mind Museum* in the headings' face at the left, and its shelves running off to the right, their edges fading into it (`public/museum/shelves.webp`, about 24 KB, cut out of two renders, its own shadows left out and a soft drop shadow worked out from the outline). Pointed at, it lifts onto the off-white and its arrow slides in.
+- **Photography:** its heading, with a line about the photos beside it on the same baseline, over a rule; then every photo (see Photos).
 
 ## Photos
 
-- The grid fills the pane exactly, under its line about itself.
-- **Wait before the photos appear:** switching to Photos waits for the last list to leave. From a narrower section, the glass also resizes first.
-- **The pictures themselves** are already loaded by then: the previews are fetched at idle on desktop, and on pointing at Photos elsewhere. Once decoded they're kept, and come in with the card, with no wait or fade of their own: on opening Photos, and on coming Back from a photo.
-- **No scrollbar:** the grid and a photo fill the glass exactly, so the pane doesn't scroll under them. Where the window's too small for the grid to fill it, it scrolls.
+- **About's,** under its heading, not a section of its own: the stack and the room's column have no Photos. Their addresses still land: `/photos` opens About on its photos (P does too), and `/photos/3` opens that photo over it.
+- **Stored** as ever: the photos are on R2 (`images.adityavishwakarma.com`), a preview and the full photo each, listed in `PHOTOS` in `constants.ts`. The portrait is among them; it heads About and isn't in the mosaic.
+- **Each photo's shape and colour** are on its entry too: `ratio` (width over height) and `tone` (its average colour), written by `devtools/photo-shapes.mjs` from the previews in `devtools/previews-out/`. Run it again after adding a photo and its preview.
+- **The mosaic:** justified rows, each photo whole at its own shape. A row takes photos in order until it's as near 220px tall as it can be at the column's width (150px on a phone), with its last photo or without it, whichever lands nearer, and is then set to fill the width exactly; the last row keeps the height, short of the width (`justify` in `sections.tsx`). 8px between them all round, their corners 4px. Each cell is its photo's own colour until the picture lands, so the mosaic reads as one from the first frame.
+- **The rows come in** one after another the first time they're in view, 40ms apart, rising 10px (`cascade`).
+- **The pictures themselves** are the previews, fetched at idle on a desktop, and on pointing at About. Once decoded they're kept, and come in with the card, with no wait or fade of their own.
 - **The previews must be plain AVIFs**, about 800px on the short side, as `devtools/make-previews.mjs` makes them. Firefox can't decode tiled AVIFs, or ones with a crop box. It then falls back to the full-size photo, and decoding 32 of those at once froze opening Photos out for about 2s.
-- **A photo's corners** are squircles at full smoothing, as the glass and Work's pictures are.
 - **Pointing at a photo** lifts it out of its cell: it grows 6% over its neighbours in 0.24s, starting slowly so it eases up rather than popping, with a shadow fading in, from the corner that keeps it inside the grid (a photo on the right edge grows leftwards, and so on).
+- **Back from a photo** goes through the history to About, scrolled just as the reader left it; from a photo opened by its address, to About's photos.
+- **A photo, open on its own,** stands in a frame at its own shape, its corners 6px, so it has its size before it's loaded and can fly from its cell (see contentView). Arrows and keys step through the mosaic's order, the portrait left out.
+- **The filmstrip:** every photo along the viewer's foot, 52px tall, each at its own shape over its colour; the one on show lifted and ringed in ink, kept in the middle (it glides there from where the last left it). Each is a way to it, the quick fade. Beside it on a desktop, *6 of 31* in small capitals.
+
+## Rooms
+
+A section on a desktop or a tablet (`roomy`): across the whole screen, laid out as a piece is, in two (`components/Home/SectionRoom.tsx`). It replaced the list panes, which hid the rest of the site behind a choice and changed size from section to section.
+
+- **The column, at the left:** about a quarter of the screen, 260–400px (`roomColumn`): 363px on a laptop.
+  - **Home, then the sections' names,** Home, About, Work, Blog and Contact, one under another from the top, Home's capitals level with the glass's first line: Home is one of them, in their face and size, without an arrow, and goes home. The headings' face, medium, as large as the column's width and the screen's height allow, 34–64px (53px on a laptop), led at 1.1, 0.18em between them (1.28em from one to the next). The open one is in ink, stepped in 0.28em from the others (15px on a laptop), and as it's chosen a glint runs across its letters once (white by day, the stack's gold by night; `room-shine` in `home.css`); choosing another, the open one steps back as the next steps in (0.46s). The others are ink at 64%, 3:1 and up on the tinted sky, as large type needs. Pointed at, one darkens and steps 5px to the right. The open one's name takes what's on the glass back to its top. Opening a room, the reader's focus goes to the open name.
+  - **The dot:** a 6px dot in the open name's ink at the column's right edge, 14px in, level with the middle of the open name's small letters (half an x-height over its baseline, measured from the face itself, so it holds in any face). It glides to the next name as it's chosen, on a quick spring (380/34), and comes up as the names land (held back while a name's still flying in from the stack).
+  - **The scene, through a thin tint** (`--room-col-tint-top` and `--room-col-tint-foot` in `home.css`): cream at 42% behind the names, thinning to 8% over the tree, so the names read as type on the sky and the tree as itself. Night's is the slate's. Turn the two up or down to try it thicker or clearer.
+  - **The tree,** standing small on its knoll at the column's foot, its crown over the column's middle and 68% of its width, or less where the names leave less height (`treePlace`). The camera puts it there (see Scene, below).
+  - **The maker's mark,** at the foot beside the controls, level with the cog: *Designed by Aditya.* over *California* and the year, in small capitals, charcoal at 90% (4.5:1 on the knoll's lightest green; `MARK` in `SectionRoom.tsx`). Contact's own line of it shows only on a phone, where there's no column.
+  - **The controls,** at the foot: a cog on the nav's glass, 36px round. Pressed, the glass itself grows out of the button into a panel (224×124, 18px corners, on a spring with a little life in it), the cog keeping its lower-left corner, turned a quarter, as an iOS 26 menu grows from its button; the choices fade up once it's grown, and it folds back the same way. One piece of glass throughout, never faded; its rows are laid out at the panel's width and only shown once it's there (`RoomControls` in `SectionRoom.tsx`).
+    - The choices are two segmented controls that show where things stand, as in Control Centre: *Summer | Autumn* and *Day | Night*, the chosen one on a white pill that slides between them. Arrow keys move a choice; S still swaps the season. No gust: the air's still.
+    - A press elsewhere, or Escape, folds it, and the focus goes back to the cog.
+- **The glass, at the right:** the pane's frost, its own tint, the site's off-white at 84% (the slate at 85% by night, so as little of the scene shows through; `--glass-tint` in `index.css`), edge to edge but for the column, and laid over it, a layer above: its left corners are a section pane's own, 44px smoothed 100% (`SHEET_CORNER` in `SectionRoom.tsx`, cut as a squircle on the left only), and its shadow falls left onto the column, close and soft then wide and faint, deeper by night (`--room-sheet-shadow` in `home.css`). The column's tint runs on under the corners and thins away beneath the glass, so where they curve off, the column shows on unbroken. No head and no blur along its top. Its edges dissolve, as iOS draws them now: once what's on it has scrolled, it fades into the glass over the top 28px, and while there's more below, over the foot's 40px — only the content, through a mask on the scroll; the glass is untouched (`.edge-scroll` in `home.css`, `useEdges` in `SectionRoom.tsx`). A list's name, where it has one (Work's *Selected Works*, Writing's), is its first line, trimmed to its capitals so it starts level with the column's first name.
+  - **What's on it** is at a width that reads, centred in what the column leaves: 1080px at the most, with 28–64px either side (`.room-flow`). Contact keeps to 620px of it, a list of links' width.
+- **Between sections** the cards shuffle, as notecards do (`SHUFFLE` and `RoomSheet` in `SectionRoom.tsx`): each section is on a card of its own, and the one on the glass shuffles out as the next shuffles in over it. Going down the column (About to Work) the last slips up and away past the screen's top, tipping 3°, quickening as it goes (0.42s); the next comes up from below, tipped 3° the other way, and straightens as it lands on a spring (210/28), a beat behind (0.05s). Going up, the other way. The next is the top card: its frost blurs the last as it passes over it, and its head or foot casts a shadow on it (off the screen at rest). The last keeps its page where it was read to, and can't be pressed while it goes; the next starts at its top. A change of section mid-shuffle shuffles that card out from wherever it's got to. Glass moved, never faded. The column stays put; only which name is lit, and the dot, move. With reduced motion the cards don't move: the next simply replaces the last.
+- **What's on a page comes in one after another,** the first time it's in view: About's picture, opening lines, approaches and museum 55ms apart, Work's tiles and rows and the posts 50ms apart, each rising 12px as it fades up (`cascade` in `components/UI/cascade.ts`, which a piece's galleries share). Pictures still loading pull into focus as they fade up (a 6px blur and 2% scale, easing away over 0.45s).
+- **Opening:** the glass slides in from the right on the pane's spring; the column's tint fades up; Home and then each name slide in from 28px to the left, each a beat after the one above it (55ms apart, 0.72s, easing out); and the first page comes in as the glass lands. The home stack fades where it stands, and the name and the title step away.
+  - **The word becomes the name** (from the stack, on a desktop or a tablet): the word pressed doesn't fade with the others. It flies to the column and becomes the large lit name, travelling and growing on the pane's spring, cross-fading from the stack's white capitals to the column's title case on the way (`NameFlight.tsx`). One flyer carries both, laid out at the name's own place and size, the capitals inside it at the inverse of its scale, so it starts exactly on the word and lands exactly on the name; the name itself is hidden until it lands, and the stack's word at once. Going home, the lit name flies back to its place in the stack and becomes the capitals again, the others coming in from the right around it. Not by the address, nor with reduced motion. **Going home**, the glass slides out to the right, the column fades (0.2s), the stack comes in again from the right, and the controls arrive 0.28s later, once the names have faded from under them. With reduced motion, a room is simply there, or gone.
+- **Scene:** the camera moves on the glass's own spring (170/28), so the glass landing and the eye drawing back are one move, and a move turned back partway (home, a room, home again) turns on its way, keeping its speed, rather than starting over (`MOVE_SPRING` in `MapleScene.tsx`). It draws back along its line, as far as it must for the crown to be as wide as `treePlace` asks, and the picture slides across and down on a shift lens, nothing turned, until the tree stands over the column's middle with its foot just above the controls and the maker's mark (`composeRoom` and `lens` in `MapleScene.tsx`). Down the column, that leaves sky above the tree for the names, and the knoll under it. Meanwhile (1.1s) the leaves the wind carries are put away, as they'd only pass behind the glass, a blur; the clouds thin; and the trunk and the stems it divides into widen by 15% (`TREE.roomGirth`, `uCalm`), so the tree reads as sturdy at that size. The tree sways on in the column, as at home, in the held air a pane has (no gusts). At home the wind carries things again and the trunk goes back to its own girth (1.4s).
+- **Under what's read:** a piece or a photo opens on the pane over the room (see contentView): a piece out of the room's column, a photo out of its cell (see Motion). Opened by its address, its room is simply there under it, with no way in.
+- **On a phone** there's no room: a section's list is on its pane, as before.
 
 ## Season
 
+- **The daisies:** on the knoll, behind the name, pastel pink and butter yellow, half and half, and none white, so they don't catch on the name's white letters (`KNOLL_PETALS` in `components/Maple/scenery.ts`); on the far hill, white, pink and yellow (`FAR_HILL_PETALS`).
 - The scene opens in autumn from October through February, and in summer from March through September (`seasonOf` in `components/Maple/mapleConfig.ts`).
-- S swaps it, or *Change Seasons* in the controls (*Swap Seasons* on a touch screen). On the dev page, `?season=` sets it.
+- S swaps it, or *Change Seasons* in the controls (at home, or at a room's foot). In a room it turns the column's tree. On the dev page, `?season=` sets it.
+
+## Clouds
+
+- **They drift with the wind along a line rising across the sky** (`BAND` in `components/Maple/clouds.ts`), as its streaks do on the screen: up from behind the land at the left, over the tree, and out over the top before the middle of the screen, about 35° on a laptop, then round again out of sight. Four, spaced unevenly, so the upper left has one or two at a time.
+- **At home they never pass behind the sections' stack**, at the top right, on any screen from a phone held sideways to an ultrawide (measured over a whole round, `maple.current.clouds` in the dev view). A phone held upright frames the sky further left, and there they can: its words turn soft grey over one (see Nav).
+- **Beside a pane** the stack stands at the top left, in their path, so they thin away as the camera makes its move (1.2s, `CLOUDS_THIN_S` in `MapleScene.tsx`), as the night thins them, and come back as the pane closes. With reduced motion, at once.
 
 ## Night
 
@@ -245,18 +278,23 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
 - **Now and then a star falls** (`components/Maple/shootingStars.ts`): the first 12–30s into the night, then every 40–90s. Not with a pane open, and not with reduced motion on.
   - **Its look:** dead straight and fast (0.55–0.85s), on any of the four diagonals, with a small bright head and a tail thinning away behind. The head burns out at the end of the line, and the tail lingers and fades for about 0.55s. It's drawn apart from the wind's lines, which are slow, curved and swell through their middles.
   - **Only in open sky:** each path is chosen on the screen as the shot stands then, wholly above the highest land in view, far trees included, and clear of the maple's crown. If none is clear, none falls that time.
-  - It can pass behind the nav's glass, which frosts it like anything else behind the nav.
+  - It can pass behind the sections' stack, and on a phone with a pane open, behind the menu button's glass, which frosts it like anything else behind it.
 
 ## Type
 
-- **Serif:** Newsreader, from Google Fonts: the nav's name, the panes' titles, the lists' names.
-- **The home page's name and title** are Switzer (below): the name medium, as a piece's title is, but tracked in only 0.01em (any tighter and the t and y of Aditya touch), and led at 0.9; the title medium, in capitals, tracked out 0.2em (`home.css`).
-- **Sans:** Helvetica Neue, then Helvetica, then Arial (`--font-sans` in `index.css`). There's no web font for the sans.
+Two faces, both from Fontshare and both variable, declared up front in `index.html`, a request apiece (Fontshare reads only the first family of a request that names two). Both are under ITF's Free Font License: free for commercial use, though not open source.
+
+- **Clash Grotesk, for the headings** (`font-heading`, `--font-heading` in `index.css`): a little narrower and taller than Switzer, refined in its details, so the headings stand apart from what's read without shouting.
+  - **Everywhere a heading is:** the home page's name; the phone's small name beside the menu button; the panes' titles and Un-Selected Works, at 28–40px (`PANE_TITLE` in `SectionPane.tsx`); every name on a list, About's approaches, its museum banner and Photography's heading, and Contact's line (`HEADING` in `sections.tsx`); a room's sections' names (`.room-name` in `home.css`); and in a piece, its title, its section headings (`H2`, `H3`), the pieces either side, a piece it leads on to, and an `Expandable`'s heading.
+  - **Medium (500), tracked −0.01em**, at every size: it's already set close.
+  - **The home page's name** is plain on the scene, with no shadow or haze: medium, in capitals, tracked in 0.01em, led at 0.9 (`home.css`). The type waits for Clash Grotesk, asked for outright (`heroFonts` in `HomeHero.tsx`), rather than coming in in Helvetica and changing.
+- **Switzer, for everything that's read** (`font-sans` and `font-switzer`, both Switzer in `index.css`): the panes' words, the lists' lines, the small capitals, the controls, the sections' stack, and a piece's words. As near as there is to Suisse Int'l. Upright and italic, about 76 KB in all. Helvetica Neue, then Helvetica, then Arial, stand behind it while it loads.
+  - **On the panes**, regular (400).
+  - **In a piece** (`WritingLayout` and `Prose`): what's read is light (300), at 16–18px (`fluid-text-body`) and charcoal at 85%, a touch darker than regular would need, for its thinner strokes; bold in it is semibold (600). The line under the title is Switzer medium (500), tracked −0.01em. Small capitals keep their open 0.16em.
+  - The sections' stack is Switzer in capitals, set as the old title was (see Nav).
+- **The piece's title** is led at 0.95.
+- **Serif:** Newsreader, from Google Fonts, only in the Mind Museum's own room. Nothing on the home page, the panes or the pieces.
 - **Small text on the glass** keeps a contrast of at least 4.5:1: charcoal at 75% opacity or more.
-- **The pieces** (`WritingLayout` and `Prose`) are set in one face, **Switzer**, from Fontshare: as near as there is to Suisse Int'l (`font-switzer`). Variable, upright and italic, about 76 KB in all. Its faces are declared up front in `index.html`, as Newsreader is, since the home page's name and title use it: the type waits for Switzer, asked for outright (`heroFonts` in `HomeHero.tsx`), rather than coming in in Helvetica and changing.
-  - **Weights:** the title, the line under it, section headings and the names of the pieces either side are medium (500); what's read is light (300), at 16–18px (`fluid-text-body`) and charcoal at 85%, a touch darker than regular would need, for its thinner strokes; bold in it is semibold (600).
-  - **Tracking** tightens as the type grows, as Suisse's does: −0.02em for the title and section headings (`H2`), −0.01em for the line under the title, `H3` and the pieces either side, none for what's read. Small capitals keep their open 0.16em.
-  - The title is led at 0.95.
 
 ## Content pages
 
@@ -300,7 +338,7 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
   - **Symmetric sets:** the items, in order, in runs of one shape — tall (a phone's screenshot, narrower than 0.85), even, or wide (wider than 1.25) — and each run in rows of equal frames: tall and even three across, wide two, evened out (4 is 2 and 2, 5 is 3 and 2), a lone one a row of its own. A row's frames take its items' average shape, each item whole on a faint mat. No frame is taller than `min(78vh, 720px)`: a lone tall one, or a pair, narrows and is centred.
   - **Shapes** are read from the files as the pane settles (or given, `ratio` on an item); the gallery comes in once they're known, so it never moves once it's there. One that can't be read is taken as 4:3, as is any not read within 4s.
   - **Beside the text** (`beside="left"` or `"right"`, on a gallery or an `Img`): set to one side at 42% of the words' width, the paragraphs after it wrapping round it, as a magazine's do. Best for one or two tall pictures, a column of their own. On a phone it's between paragraphs as ever; a section heading (`H2`) starts below it; and the words' column holds it, so it never runs into the pieces either side.
-  - **Pointed at, or tabbed to,** a tile lifts over its neighbours, 1.3×, or less where it would reach past the gallery by more than 16px, growing from the side that keeps it in; a shadow comes up under it and the others dim to 60%. Transform and opacity only. The cursor stays the arrow: the lift is the cue, no magnifier.
+  - **Pointed at, or tabbed to,** a tile lifts over its neighbours, 1.3×, or less where it would reach past the gallery by more than 16px, growing from the side that keeps it in; a shadow comes up under it and the others dim to 60%. Transform and opacity only. The pointer is the iPad's circle over it, as over any picture (see Pointing at things): the lift is the cue, no magnifier.
   - **A video plays, muted, while it's lifted,** and pauses where it was when let go. Its mark in the lower left is a play sign, beating while it's lifted and still loading; playing, a line runs out beside it, filling as it plays. With a mouse or trackpad the video loads once the gallery's in view, so it starts as soon as it's pointed at; its first frame shows at rest, Safari too.
   - **With `autoplay`** (Spatial Album Art's, Placemarks'), its videos all play by themselves, muted, each on a loop, while it's on screen and the page is in front, and are loaded once it's in view. A tile pointed at lifts as ever and goes on playing. Nothing in the grid plays while the viewer's open, and with reduced motion on they wait to be pointed at.
   - **Its caption follows the pointer:** a solid label, charcoal by day and cream by night, 18px below and right of it, gliding after it on a spring; left of it near the gallery's right, above it near the screen's foot. Only for a tile with a caption of its own: its number (`02 / 05`) over the caption. A tile without one just lifts, with nothing by the pointer. Tabbed to, it sits in the tile's lower left corner. The gallery's own caption is a line under it. A screen reader hears each tile's number and caption.
@@ -309,13 +347,13 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
 
 ## Controls
 
-- **A pill on the nav's glass** in the top left, level with the nav and as tall, reading *Controls* in italic Helvetica Neue. Closed, it's only as wide as the word (`components/Home/Controls.tsx`).
-- It's there at home, with no pane open, on every screen.
+- **A pill of the nav's glass** in the top left, level with the sections' first row and as tall, reading *Controls* in italic Helvetica Neue. Closed, it's only as wide as the word (`components/Home/Controls.tsx`).
+- It's there at home, with no pane open, on every screen. A room has its own, at the column's foot (see Rooms).
 - **With a pointer that hovers** (a computer), pointing at it or tabbing to it opens it, 208px wide, down to:
   - *G* Gust of Wind
   - *S* Change Seasons
   - Dark Mode / Light Mode
-- **On a touch screen** (`(hover: none)`: a phone or a tablet), a tap opens it, up to 224px wide and short of the nav's menu button: kept small, as it opens over the scene. A tap anywhere else closes it. Its words are 14px.
+- **On a touch screen** (`(hover: none)`: a phone or a tablet), a tap opens it, up to 224px wide and short of the sections' stack: kept small, as it opens over the scene. A tap anywhere else closes it. Its words are 14px.
   - First, a line to read, not a button, 36px tall with no white under it: *Tap the tree for a breeze*. Its words line up with the rows' below.
   - Then each control, a row of its own, its whole width the button: 44px tall (the least a finger wants), on white at 40%, its corners 17px (the pane's 23px less the 6px round it), 4px between rows.
     - Change Seasons
@@ -323,7 +361,7 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
 - **The tree:** on a touch screen, a tap on the tree at home sends a gust through it. A tap is lifted within 0.5s and moved less than 12px. The tree counts wherever it's drawn this frame: each leaf mass, 10% bigger than drawn, and the trunk, at least 18px wide (`treeAt` on the scene's handle).
 - **The keys:**
   - G brings on a gust, and S swaps the season.
-  - W, P and B open Work, Photos and the blog from anywhere, as the nav does: pressed again on that list, they close it. About and Contact have no key.
+  - W and B open Work and the blog from anywhere, as the stack does, and P opens About on its photos: pressed again there, they close it. About and Contact have no key.
   - Keys do nothing with Cmd, Ctrl or Alt held, or while typing.
 - **Music is off for now.** Its switch is commented out in `Controls.tsx`; `music.ts` is kept as it was. When it comes back:
 - **Music** is muted on every visit. It has no key, so a stray press can't start it: it only plays when it's turned on in the controls. That press is also what lets the browser play sound.
@@ -334,12 +372,15 @@ Dark mode is night in the scene (`EVENING` in `components/Maple/mapleConfig.ts`)
 
 - `devtools/maple.html`, served by the dev server only, is the one page for working on the scene.
 - URL options: `?season=autumn`, `?gust=2`, `?hud=0` (no controls) and `?hero=0` (the scene alone).
-- The scene's handle is on the console as `maple`: `maple.current.gust()`, `maple.current.treeAt(x, y)`, and by night `maple.current.shootingStar()`.
+- The scene's handle is on the console as `maple`: `maple.current.gust()`, `maple.current.treeAt(x, y)`, and by night `maple.current.shootingStar()`. For the clouds: `maple.current.sky(across, up)`, where a point on their sky (degrees across the shot and up) falls on the page, and `maple.current.clouds(at)`, each cloud's box on the page `at` seconds in.
 
 ## Retired
 
 Retired code is kept for reference in `archive/` and never built (each folder's README lists what's there):
 - `archive/old-site/`: the old multi-page site, with its pages, sections, footer, CSS utilities and test page.
 - `archive/moodboard/`: the old mood board and its (Rest) tab, with their settings.
+- `archive/nav-pill/`: the desktop's frosted nav pill, from before the sections were stacked.
+- `archive/text-haze/`: the haze and shadows the name and title stood on, with what they measured.
+- `archive/section-panes/`: the page and the sections as they were with a list on a pane beside the tree: the panes' sizes, About's ways on, Photos' own grid, and the expanded view.
 
 Anything the live site stops using goes there, at the path it had, not left in the project.

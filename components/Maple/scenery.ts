@@ -107,16 +107,21 @@ export function makeDaisyAtlas(): THREE.CanvasTexture {
 const FAR_HILL_SWAYING = 0.1;
 /** Of the far hill's daisies, the shares in white, pink and yellow. */
 const FAR_HILL_PETALS = [0.4, 0.3, 0.3];
+/**
+ * Of the knoll's, behind the name: pink and yellow, half and half, and none white, so they warm the slope without
+ * catching on the name's white letters.
+ */
+const KNOLL_PETALS = [0, 0.5, 0.5];
 
 /**
  * Drifts of daisies over the far hill's near side — the side the shot looks
  * at — up to its top, and a lighter sprinkling on the knoll's near slope. Each drift a few metres
  * across; flowers drawn a little larger than life so they read from afar.
  *
- * Those on the knoll, near the eye, are white and all sway. On the far hill
- * they come in white, pink and yellow, mixed flower by flower through every
- * drift; and only a tenth sway, one or two in every drift, so the movement is
- * spread over the whole hill and it still reads as alive.
+ * Those on the knoll, near the eye, are pink and yellow, and all sway. On the
+ * far hill they come in white, pink and yellow, mixed flower by flower through
+ * every drift; and only a tenth sway, one or two in every drift, so the
+ * movement is spread over the whole hill and it still reads as alive.
  */
 export function buildDaisies(): THREE.InstancedBufferGeometry {
   const rand = mulberry32(37);
@@ -145,8 +150,10 @@ export function buildDaisies(): THREE.InstancedBufferGeometry {
       flower.push(size * (0.8 + 0.4 * rand()), Math.floor(rand() * DAISY_ATLAS.tiles), rand(), 0.8 + 0.4 * rand());
       // Placed at random, so the first few of a drift are as good as any.
       swaying.push(kept++ < moving ? 1 : 0);
-      const t = far ? tint() : 0;
-      petal.push(t < FAR_HILL_PETALS[0] ? 0 : t < FAR_HILL_PETALS[0] + FAR_HILL_PETALS[1] ? 1 : 2);
+      // The far hill's are chosen first, so giving the knoll's colours from the same stream changes none of theirs.
+      const shares = far ? FAR_HILL_PETALS : KNOLL_PETALS;
+      const t = tint();
+      petal.push(t < shares[0] ? 0 : t < shares[0] + shares[1] ? 1 : 2);
     }
   };
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Canvas } from '@react-three/fiber';
-import MapleScene, { type MapleHandle } from './MapleScene';
+import MapleScene, { type MapleHandle, type TreePlace } from './MapleScene';
 import type { Season } from './mapleConfig';
 
 /**
@@ -12,7 +12,9 @@ const SceneCanvas: React.FC<{
   season: Season;
   dusk: boolean;
   clear: number;
+  place: TreePlace | null;
   still: boolean;
+  calm: boolean;
   paused: boolean;
   onReady: () => void;
   handle: React.MutableRefObject<MapleHandle | null>;

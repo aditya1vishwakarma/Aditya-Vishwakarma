@@ -1,0 +1,30 @@
+.hero-haze {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  /* Fades by its blur and its tint, never its opacity: frosted glass under a fade paints white in Safari. */
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  background-color: rgba(16, 32, 20, 0);
+  visibility: hidden;
+  transition:
+    backdrop-filter 0.6s ease,
+    -webkit-backdrop-filter 0.6s ease,
+    background-color 0.6s ease,
+    visibility 0s linear 0.6s;
+}
+.hero-haze[data-on='true'] {
+  backdrop-filter: blur(var(--hero-haze-blur));
+  -webkit-backdrop-filter: blur(var(--hero-haze-blur));
+  background-color: var(--haze-tint);
+  visibility: visible;
+  transition:
+    backdrop-filter 1.2s ease 0.15s,
+    -webkit-backdrop-filter 1.2s ease 0.15s,
+    background-color 1.2s ease 0.15s,
+    visibility 0s;
+}

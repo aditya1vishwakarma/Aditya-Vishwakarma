@@ -12,7 +12,11 @@ import { mulberry32 } from './tree';
  * the scene, turned to face the eye, and the cloud image is drawn at load,
  * after the photograph the CSS clouds use, rather than downloaded.
  *
- * The clouds drift with the wind across the shot, and come round again.
+ * The clouds drift with the wind along a line rising across the sky, as its
+ * streaks do on the screen (`BAND`): up from behind the land at the left, over
+ * the tree, and out over the top before the middle of the screen, and round
+ * again out of sight. So at home they keep to the upper left, and never pass
+ * behind the sections' stack at the top right.
  */
 
 /**
@@ -22,17 +26,49 @@ import { mulberry32 } from './tree';
 export const PUFF_ATLAS = { size: 512, tiles: 4 };
 const TILE = PUFF_ATLAS.size / 2;
 
-/** Where the clouds are, about the shot's line: degrees across, degrees up, degrees wide. */
+/**
+ * The line the clouds drift along, in degrees across the shot and up from the eye: where it starts, just below the
+ * land at the left, and where it ends, out of sight above every framing. It rises about 35° on a laptop's screen,
+ * crossing the land's edge at the left of the shot and leaving the top before the middle, worked out against where
+ * the sections' stack stands at home, from a phone held sideways to an ultrawide monitor (`maple.current.sky` and
+ * `maple.current.clouds` in the dev view). Beside a pane, where the stack moves to the top left, a cloud can pass
+ * behind it; its words turn a soft grey over one (`.hero-stack-ink` in home.css).
+ */
+export const BAND = { from: [-33.8, -4] as const, to: [25, 36] as const };
+
+/**
+ * The clouds: how far along the band each starts (0 to 1), how far above (or below) its line, and how wide, in
+ * degrees. Four, spaced unevenly and off the line a little, so the upper left has one or two at a time, never a file.
+ */
 const CLOUDS: [number, number, number][] = [
-  [-26, 11.5, 9],
-  [6, 12.8, 11],
-  [27, 9.5, 13],
-  [-58, 10.5, 12],
-  [52, 11.5, 11],
+  [0.02, 1.2, 12],
+  [0.3, -1.5, 10],
+  [0.53, 0.8, 13],
+  [0.79, -0.8, 9],
 ];
 
 /** How far off the clouds stand along the shot's line, in metres. */
-const AWAY = 380;
+export const AWAY = 380;
+
+/** The shot's sideways line, level. */
+const RIGHT = new THREE.Vector3(-LOOK.z, 0, LOOK.x);
+
+/** A point on the clouds' sky: degrees across the shot's line, and up from the eye, `AWAY` off along it. */
+export const skyPoint = (across: number, up: number, out = new THREE.Vector3()) => {
+  const r = THREE.MathUtils.degToRad;
+  return out
+    .copy(EYE)
+    .addScaledVector(LOOK, AWAY)
+    .addScaledVector(RIGHT, Math.tan(r(across)) * AWAY)
+    .setY(EYE.y + Math.tan(r(up)) * AWAY);
+};
+
+/** The drift: along the band from its start, the way it runs, how long it is, and how fast the clouds go, in metres a second. */
+export const DRIFT = (() => {
+  const from = skyPoint(...BAND.from);
+  const to = skyPoint(...BAND.to);
+  return { from, dir: to.clone().sub(from).normalize(), length: from.distanceTo(to), speed: 0.6 };
+})();
 
 /** Smooth value noise, about one bump every `scale` pixels, for fraying the edge. */
 const hash = (x: number, y: number) => {
@@ -174,15 +210,17 @@ export function makePuffAtlas(): THREE.DataTexture {
  */
 export function buildClouds(): THREE.InstancedBufferGeometry {
   const rand = mulberry32(59);
-  const right = new THREE.Vector3(-LOOK.z, 0, LOOK.x);
+  const right = RIGHT;
   const layers: { centre: THREE.Vector3; offset: THREE.Vector3; size: number; turn: number; spin: number; tile: number; height: number }[] = [];
+  CLOUD_BOXES.length = 0;
 
-  for (const [across, up, wide] of CLOUDS) {
+  for (const [along, lift, wide] of CLOUDS) {
     const r = THREE.MathUtils.degToRad;
-    const centre = EYE.clone()
-      .addScaledVector(LOOK, AWAY)
-      .addScaledVector(right, Math.tan(r(across)) * AWAY)
-      .setY(EYE.y + Math.tan(r(up)) * AWAY);
+    // On the band, so far along, and a little above or below its line.
+    const centre = DRIFT.from
+      .clone()
+      .addScaledVector(DRIFT.dir, along * DRIFT.length)
+      .add(new THREE.Vector3(0, Math.tan(r(lift)) * AWAY, 0));
     const width = Math.tan(r(wide)) * AWAY;
     const clumps = wide >= 11 ? 3 : 2;
     const cloud: typeof layers = [];
@@ -212,6 +250,16 @@ export function buildClouds(): THREE.InstancedBufferGeometry {
     const top = Math.max(...cloud.map((l) => l.height));
     for (const l of cloud) l.height /= top;
     layers.push(...cloud);
+    // How far it reaches about its middle, its layers and all, for finding it on the screen (`cloudBoxes`).
+    const reach = (l: (typeof cloud)[number], sign: number, axis: 'side' | 'up') =>
+      (axis === 'side' ? l.offset.dot(right) : l.offset.y) + sign * l.size * 0.5;
+    CLOUD_BOXES.push({
+      centre,
+      left: Math.min(...cloud.map((l) => reach(l, -1, 'side'))),
+      right: Math.max(...cloud.map((l) => reach(l, 1, 'side'))),
+      bottom: Math.min(...cloud.map((l) => reach(l, -1, 'up'))),
+      top: Math.max(...cloud.map((l) => reach(l, 1, 'up'))),
+    });
   }
   layers.sort((a, b) => b.centre.clone().add(b.offset).distanceTo(EYE) - a.centre.clone().add(a.offset).distanceTo(EYE));
 
@@ -238,9 +286,15 @@ export function buildClouds(): THREE.InstancedBufferGeometry {
   return g;
 }
 
-/** For the drift: the shot's sideways line, and how far the clouds may go along it before coming round. */
-export const DRIFT = {
-  right: new THREE.Vector3(-LOOK.z, 0, LOOK.x),
-  span: Math.tan(THREE.MathUtils.degToRad(70)) * AWAY,
-  speed: 0.6,
+/**
+ * Each cloud's middle as built, and how far it reaches either side and above and below it, in metres: for finding
+ * where it is on the screen at a given moment (the dev view's `maple.current.clouds`). Filled by `buildClouds`.
+ */
+export const CLOUD_BOXES: { centre: THREE.Vector3; left: number; right: number; bottom: number; top: number }[] = [];
+
+/** Where a cloud's middle has drifted to, `time` seconds in: along the band, and round again (as the cloud shader does). */
+export const driftedCentre = (centre: THREE.Vector3, time: number, out = new THREE.Vector3()) => {
+  const along = out.copy(centre).sub(DRIFT.from).dot(DRIFT.dir);
+  const moved = (((along + time * DRIFT.speed) % DRIFT.length) + DRIFT.length) % DRIFT.length;
+  return out.copy(centre).addScaledVector(DRIFT.dir, moved - along);
 };

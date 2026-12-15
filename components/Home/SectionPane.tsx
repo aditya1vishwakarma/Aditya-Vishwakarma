@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { AnimatePresence, motion as motionComponent, useIsPresent, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion as motionComponent, useIsPresent, usePresenceData, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Maximize2, X } from 'lucide-react';
 import Squircle from '../UI/Squircle';
 import CircularScrollIndicator from '../Writing/CircularScrollIndicator';
@@ -36,7 +36,7 @@ const motion = motionComponent as any;
 export const PANE_TITLE_ID = 'section-pane-title';
 
 /** A list's name, at the pane's head — and a part of a list as distinct as a list of its own. */
-export const PANE_TITLE = 'font-serif text-[clamp(30px,3.1vw,46px)] font-normal leading-none tracking-[-0.025em] text-charcoal';
+export const PANE_TITLE = 'font-heading text-[clamp(28px,2.7vw,40px)] font-medium leading-none tracking-[-0.01em] text-charcoal';
 
 /** How long the glass takes to thicken, as something opens to read, and to thin again. */
 export const VEIL_MS = 900;
@@ -96,8 +96,12 @@ export const railRoom = (screenWidth: number, screenHeight: number) => {
 const Settled = createContext(true);
 export const usePaneSettled = () => useContext(Settled);
 
-/** How the glass looks under a card — a list's frost, or thickened to read on — for what's on it to suit. */
-const Look = createContext<'select' | 'view'>('select');
+/**
+ * How the glass looks under a card, for what's on it to suit: a list's frost; thickened to read on; or a section's
+ * room (`SectionRoom.tsx`), its frost as wide as the screen leaves it, beside the column at the left.
+ */
+export type PaneLook = 'select' | 'view' | 'room';
+const Look = createContext<PaneLook>('select');
 export const usePaneLook = () => useContext(Look);
 
 /**
@@ -118,6 +122,61 @@ export const usePaneActions = () => useContext(Actions);
 /** The glass's corner radius, for what's nested in its corners to sit concentric: its radius less the room between. */
 const Radius = createContext(44);
 export const usePaneRadius = () => useContext(Radius);
+
+/** A box on the screen, in client pixels: where something was touched, or where it's going back to. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A box's rect on the screen, for handing from what was touched to what opens out of it. */
+export const rectOf = (el: Element): Rect => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+
+/**
+ * How the pane is closing, as it goes, for what's on it to go the same way: into the cell of the photo it showed, for
+ * the photo to fly back into as the glass closes round it (`PhotoPiece`); or back into a room's column, for a piece's
+ * page to slide back under its column as the column narrows (`WritingLayout`). Null at rest, and when it's going any
+ * other way.
+ */
+export type PaneClose = { rect: Rect } | { column: { from: number; to: number } };
+const Closing = createContext<PaneClose | null>(null);
+export const usePaneClosing = () => useContext(Closing);
+
+/**
+ * A piece opening out of a room's column (`stack` on its card), and closing back into it: the column widens from the
+ * room's width to the piece's (`widen`), and then the page comes out from under it to the glass's edge, as a card
+ * drawn from the bottom of a stack (`card`), on one curve each, which the pane's clip and the page share, so the
+ * page's edge and the glass's travel together. Going back, the page slides under first, then the column narrows.
+ */
+export const STACK = {
+  widen: 0.3,
+  card: 0.62,
+  widenEase: [0.32, 0.72, 0, 1],
+  cardEase: [0.16, 1, 0.3, 1],
+  back: { card: 0.36, narrow: 0.22, cardEase: [0.55, 0, 0.75, 0.3], narrowEase: [0.32, 0.72, 0, 1] },
+} as const;
+
+/** The corners of what a pane opens out of, and closes back into: a photo's cell in About's mosaic. */
+const OPEN_CORNER = 4;
+/** The pane's spring: its slide in and out, and now its opening out of what was touched. */
+const PANE_SPRING = { type: 'spring', stiffness: 170, damping: 28, mass: 1 };
+/** Closing back into a cell: a touch quicker, as a thing put away is. */
+const CLOSE_SPRING = { type: 'spring', stiffness: 240, damping: 31, mass: 1 };
+
+/**
+ * What a card on glass outside the pane is told, as the pane tells its own: whether it's come to rest, so its
+ * pictures can come in, and how the glass under it looks. For a section's room (`SectionRoom.tsx`).
+ */
+export const PaneFrame: React.FC<{ settled: boolean; look: PaneLook; children: React.ReactNode }> = ({ settled, look, children }) => (
+  <Settled.Provider value={settled}>
+    <Look.Provider value={look}>{children}</Look.Provider>
+  </Settled.Provider>
+);
 
 /**
  * For whatever names the pane — a section's name, a piece's title — while
@@ -168,6 +227,16 @@ export interface PaneCard {
   parts?: { id: string; label: string }[];
   /** Whether a list can be opened out to fill the screen: only those with plenty to look at. */
   expandable?: boolean;
+  /**
+   * Where it was touched to open it — a photo's cell: the pane, coming, opens out of that rect rather than sliding in,
+   * and what's on it flies from there (`PhotoPiece`). Only for the card a pane opens with.
+   */
+  open?: Rect;
+  /**
+   * Opened from a room's list, a piece opens out of the room's column (`STACK`): the column's width in the room and in
+   * the piece. Only for the card a pane opens with, a piece split in two.
+   */
+  stack?: { from: number; to: number };
   node: React.ReactNode;
 }
 
@@ -301,25 +370,29 @@ export const PULL = {
  * (reduced motion, or not a piece) — and the wait before they start; and, as it goes, the way the next piece is
  * coming from, so its parts go out the other way (0 if what's next isn't a piece: then they just go with the card).
  */
-const Way = createContext<{ way: 0 | 1 | -1; wait: number }>({ way: 0, wait: 0 });
+const Way = createContext<{ way: 0 | 1 | -1; wait: number; stack?: { from: number; to: number } }>({ way: 0, wait: 0 });
 const NextWay = createContext<0 | 1 | -1>(0);
 export const usePieceMotion = () => ({ ...useContext(Way), next: useContext(NextWay) });
 
-const Notecard: React.FC<{ delay: number; turns: boolean; fade?: boolean; slide?: 1 | -1; width?: number; rest: boolean; children: React.ReactNode }> = ({
-  delay,
-  turns,
-  fade,
-  slide,
-  width,
-  rest,
-  children,
-}) => {
+const Notecard: React.FC<{
+  delay: number;
+  turns: boolean;
+  fade?: boolean;
+  slide?: 1 | -1;
+  /** Simply there: the card a pane opens out of a touched rect with, whose glass's opening is its way in. */
+  instant?: boolean;
+  /** A piece opening out of a room's column: its parts come in as the column widens and the page comes out. */
+  stack?: { from: number; to: number };
+  width?: number;
+  rest: boolean;
+  children: React.ReactNode;
+}> = ({ delay, turns, fade, slide, instant, stack, width, rest, children }) => {
   const current = useIsPresent();
   // A photo for a photo: a quick fade across, overlapping a touch, and no turn. A piece slides across instead.
   const slides = turns && !fade && !!slide;
   const tips = turns && !fade && !slide;
   const wait = fade ? Math.min(delay, 0.08) : delay;
-  const way = useMemo(() => ({ way: slides ? slide! : (0 as const), wait }), [slides, slide, wait]);
+  const way = useMemo(() => ({ way: slides ? slide! : (0 as const), wait, stack }), [slides, slide, wait, stack]);
   const card = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
 
@@ -396,7 +469,7 @@ const Notecard: React.FC<{ delay: number; turns: boolean; fade?: boolean; slide?
           };
         },
       }}
-      initial="hidden"
+      initial={instant ? false : 'hidden'}
       animate="shown"
       exit="gone"
     >
@@ -537,6 +610,18 @@ export const PaneMeasure: React.FC<{ width: number; caption?: React.ReactNode; o
   );
 };
 
+/** The pane clipped to a column at its left, `width` wide: a piece's (or a room's) column, as a piece opens out of it. */
+const columnClip = (width: number, box: PaneBox) => `inset(0px ${Math.max(0, window.innerWidth - box.left - box.right - width)}px 0px 0px)`;
+
+/** A rect on the screen as a clip of the pane in `box`: inset from each of its edges, with corners of `round`. */
+const insetOf = (r: Rect, box: PaneBox, round: number) => {
+  const top = r.y - box.top;
+  const left = r.x - box.left;
+  const right = window.innerWidth - box.right - (r.x + r.w);
+  const bottom = window.innerHeight - box.bottom - (r.y + r.h);
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round ${round}px)`;
+};
+
 const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 0, onExpand, onBack, onClose }) => {
   const pane = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -550,6 +635,15 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
   const asked = useRef({ card, box, layout, railGutter });
   asked.current = { card, box, layout, railGutter };
   const shown = useRef<{ key: string | null; box: PaneBox; layout: string; delay: number; width?: number }>({ key: card.key, box, layout, delay: 0 });
+  // Opened out of a touched rect (a photo's cell), or out of a room's column (a piece): its first card is simply
+  // there, and the glass opens round it.
+  const [opened] = useState(() =>
+    turns && (card.open || card.stack) ? { from: card.open, stack: card.stack, key: card.key } : null,
+  );
+  // Going, the way it closes, if it's closing into something (`custom` on the page's AnimatePresence).
+  const present = useIsPresent();
+  const closeTo = usePresenceData() as PaneClose | null | undefined;
+  const closing = !present && turns && closeTo ? closeTo : null;
   const leaving = useRef(false);
   const moving = useRef(false);
   const moved = useRef(0);
@@ -690,10 +784,50 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
       // Slid, never faded: frosted glass under a fade paints white in Safari until the fade lands.
       // The whole transform, not `x`: framer hands that to the browser, which slides it off the
       // main thread, so the scene's frames and React's work can't hold it up.
-      initial={{ transform: 'translateX(112%)' }}
-      animate={{ transform: 'translateX(0%)' }}
-      exit={{ transform: 'translateX(112%)' }}
-      transition={{ type: 'spring', stiffness: 170, damping: 28, mass: 1 }}
+      // Opened out of a touched rect, it's clipped to that rect and opens round it, its corners from the cell's to its
+      // own; and closes back into one the same way. Clipped, never faded, so the frost holds.
+      variants={{
+        hidden: opened?.stack
+          ? { clipPath: columnClip(opened.stack.from, now.box) }
+          : opened?.from
+            ? { clipPath: insetOf(opened.from, now.box, OPEN_CORNER) }
+            : { transform: 'translateX(112%)' },
+        shown: opened?.stack
+          ? {
+              clipPath: [columnClip(opened.stack.from, now.box), columnClip(opened.stack.to, now.box), 'inset(0px 0px 0px 0px)'],
+              transitionEnd: { clipPath: 'none' },
+              transition: {
+                duration: STACK.widen + STACK.card,
+                times: [0, STACK.widen / (STACK.widen + STACK.card), 1],
+                ease: [STACK.widenEase, STACK.cardEase],
+              },
+            }
+          : opened?.from
+            ? { clipPath: `inset(0px 0px 0px 0px round ${radius}px)`, transitionEnd: { clipPath: 'none' }, transition: PANE_SPRING }
+            : { transform: 'translateX(0%)', transition: PANE_SPRING },
+        gone: (to?: PaneClose | null) =>
+          to && turns && 'column' in to
+            ? {
+                clipPath: ['inset(0px 0px 0px 0px)', columnClip(to.column.to, now.box), columnClip(to.column.from, now.box)],
+                // Closed, it stays closed until it's taken away: never a frame of the whole pane between the two.
+                transitionEnd: { clipPath: columnClip(to.column.from, now.box), visibility: 'hidden' },
+                transition: {
+                  duration: STACK.back.card + STACK.back.narrow,
+                  times: [0, STACK.back.card / (STACK.back.card + STACK.back.narrow), 1],
+                  ease: [STACK.back.cardEase, STACK.back.narrowEase],
+                },
+              }
+            : to && turns && 'rect' in to
+              ? {
+                  clipPath: [`inset(0px 0px 0px 0px round ${radius}px)`, insetOf(to.rect, now.box, OPEN_CORNER)],
+                  transitionEnd: { clipPath: insetOf(to.rect, now.box, OPEN_CORNER), visibility: 'hidden' },
+                  transition: CLOSE_SPRING,
+                }
+              : { transform: 'translateX(112%)', transition: PANE_SPRING },
+      }}
+      initial="hidden"
+      animate="shown"
+      exit="gone"
       onAnimationComplete={() => setSettled(true)}
       className="fixed z-40"
       style={{ top: now.box.top, right: now.box.right, bottom: now.box.bottom, left: now.box.left, transition: moving.current ? MOVE : undefined }}
@@ -739,10 +873,23 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
           {/* One cell for both cards, the one going and the one coming, as they overlap. */}
           <div className="grid grid-cols-[minmax(0,1fr)]">
             <NextWay.Provider value={turns ? card.slide ?? 0 : 0}>
-            <AnimatePresence initial={false} custom={card.slide} onExitComplete={gone}>
+            {/* The first card is simply there as the pane comes — but opening out of a room's column, its parts make their
+                own way in (`WritingLayout`), so they're let. */}
+            <AnimatePresence initial={!!opened?.stack} custom={card.slide} onExitComplete={gone}>
               {on && (
-                <Notecard key={on.key} delay={now.delay} turns={turns} fade={on.fade} slide={on.slide} width={now.width} rest={settled && !moving.current}>
+                <Notecard
+                  key={on.key}
+                  delay={now.delay}
+                  turns={turns}
+                  fade={on.fade}
+                  slide={on.slide}
+                  instant={opened?.key === on.key}
+                  stack={opened?.key === on.key ? opened.stack : undefined}
+                  width={now.width}
+                  rest={settled && !moving.current}
+                >
                   <Actions.Provider value={actions}>
+                  <Closing.Provider value={closing}>
                   <Held.Provider value={now.width !== undefined ? window.innerHeight - now.box.top - now.box.bottom : null}>
                     <Look.Provider value={on.look}>
                       <Radius.Provider value={radius}>
@@ -762,6 +909,7 @@ const SectionPane: React.FC<Props> = ({ card, box, layout, radius, railGutter = 
                       </Radius.Provider>
                     </Look.Provider>
                   </Held.Provider>
+                  </Closing.Provider>
                   </Actions.Provider>
                 </Notecard>
               )}

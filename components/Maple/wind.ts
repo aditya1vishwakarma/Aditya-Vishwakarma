@@ -18,6 +18,9 @@ import { WIND } from './mapleConfig';
 export const SWAY_GLSL = /* glsl */ `
   uniform float uTime;
   uniform float uGust;
+  // A section's room: 0 as ever, 1 there, where the trunk stands sturdier (materials.ts) and nothing's carried on the
+  // wind (MapleScene.tsx). The tree still sways in it.
+  uniform float uCalm;
 
   vec3 sway(vec3 p) {
     float h = clamp(p.y / 10.0, 0.0, 1.2);

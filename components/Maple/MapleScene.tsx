@@ -18,7 +18,7 @@ import {
   rgb,
   type SceneUniforms,
 } from './materials';
-import { buildClouds, makePuffAtlas } from './clouds';
+import { CLOUD_BOXES, buildClouds, driftedCentre, makePuffAtlas, skyPoint } from './clouds';
 import { buildTufts, makeTuftAtlas } from './grass';
 import { makeLeafAtlas } from './leafAtlas';
 import { buildDaisies, buildGrove, groveTops, makeDaisyAtlas, makeGroveAtlas } from './scenery';
@@ -54,6 +54,10 @@ export interface MapleHandle {
   frames: () => number;
   /** Whether a point on the page, in client pixels, falls on the tree as it's drawn just now: its leaf masses, or its trunk. */
   treeAt: (x: number, y: number) => boolean;
+  /** Where a point on the clouds' sky (degrees across the shot and up from the eye) falls on the page, in client pixels. */
+  sky: (across: number, up: number) => { x: number; y: number };
+  /** Each cloud's box on the page, in client pixels, `at` seconds in (now, if not given): for seeing where they drift. */
+  clouds: (at?: number) => { left: number; top: number; right: number; bottom: number }[];
 }
 
 /* ─── Camera ───────────────────────────────────────────────────── */
@@ -62,12 +66,26 @@ const LINE = new THREE.Vector3().subVectors(TARGET, EYE);
 const REACH = LINE.length();
 LINE.normalize();
 
-/** A way of looking at the scene: from where, at what, how wide, and how far the picture is slid sideways (the camera's film offset). */
+/**
+ * A way of looking at the scene: from where, at what, how wide, how far the picture is slid sideways (the camera's
+ * film offset), and how far up or down — `lift`, as a share of the frame's height, the shift lens's other way.
+ */
 interface Framing {
   position: THREE.Vector3;
   target: THREE.Vector3;
   fov: number;
   shift: number;
+  lift: number;
+}
+
+/**
+ * Where the tree is to stand in a section's room, in the column at the screen's left: its middle across the screen
+ * and its foot down it (each 0 to 1, from the left and the top), and its crown's width, as a share of the screen's.
+ */
+export interface TreePlace {
+  centre: number;
+  foot: number;
+  width: number;
 }
 
 /**
@@ -104,11 +122,23 @@ const CROWN_HALF = TREE.crownRadii[0] + TREE.lobeRadius[1];
  */
 const ASIDE = { fill: 0.62, minBack: 0.12, maxFov: 50 };
 
-/** How long the camera takes to move when a pane opens or closes. */
-const MOVE_MS = 1400;
+/**
+ * The camera moves on the glass's own spring (the pane's and the room's, 170/28), so that opening a section is one
+ * physical move — the glass sliding in and the eye drawing back land together — and a move turned back partway (home,
+ * a room, home again) turns on its way rather than starting over: it keeps its speed.
+ */
+const MOVE_SPRING = { stiffness: 170, damping: 28 };
+/** Close enough to its framing, and still enough, to call it there. */
+const MOVE_REST = 1e-3;
 
 const tanHalf = (fov: number) => Math.tan(THREE.MathUtils.degToRad(fov) / 2);
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** A framing as a list of numbers, roughly to scale with one another: to measure a move, and which way it goes. */
+const featuresOf = (f: Framing) => [f.position.x, f.position.y, f.position.z, f.fov * 0.2, f.shift * 10, f.lift * 10];
+const moveOf = (a: Framing, b: Framing) => {
+  const fa = featuresOf(a);
+  return featuresOf(b).map((v, i) => v - fa[i]);
+};
 
 /** How far the eye may go back along `dir` and stay well inside the world that's built. */
 const roomBehind = (from: THREE.Vector3, dir: THREE.Vector3) => {
@@ -159,34 +189,103 @@ const composeAside = (shot: Framing, aspect: number, clear: number): Framing => 
   probe.updateProjectionMatrix();
   const at = CROWN.clone().project(probe).x;
   const shift = -(clear - 1 - at) * tanHalf(fov) * aspect * probe.getFilmWidth();
-  return { position, target: shot.target.clone(), fov, shift };
+  return { position, target: shot.target.clone(), fov, shift, lift: 0 };
 };
 
-const copyFraming = (f: Framing): Framing => ({ position: f.position.clone(), target: f.target.clone(), fov: f.fov, shift: f.shift });
+/** In a section's room, the widest the view may open to fit the tree in, where the eye can't go back far enough. */
+const ROOM_MAX_FOV = 58;
+
+/**
+ * The shot in a section's room: the eye draws back along its line until the crown is as wide as `place` asks, and
+ * the picture is slid across and down — a shift lens again, nothing turned, so the tree keeps its shape — until the
+ * crown stands over the column's middle and the trunk's foot is where `place` puts it. Down the column it's sky
+ * above the tree, for the sections' names, and the knoll under it.
+ */
+const composeRoom = (shot: Framing, aspect: number, place: TreePlace): Framing => {
+  const dir = shot.target.clone().sub(shot.position).normalize();
+  const position = shot.position.clone();
+  // The crown's width wanted, in screen heights, and how far back the eye must be for it: or nearer, if it's wider.
+  const want = place.width * aspect;
+  const d0 = position.distanceTo(CROWN);
+  const back = Math.max(-0.4 * d0, Math.min(CROWN_HALF / (want * tanHalf(shot.fov)) - d0, roomBehind(position, dir)));
+  position.addScaledVector(dir, -back);
+  position.y = Math.max(position.y, groundHeight(position.x, position.z) + SHOT.minEyeHeight);
+  const d = position.distanceTo(CROWN);
+  const fov =
+    CROWN_HALF / (d * tanHalf(shot.fov)) > want
+      ? Math.min(ROOM_MAX_FOV, THREE.MathUtils.radToDeg(2 * Math.atan(CROWN_HALF / (d * want))))
+      : shot.fov;
+  probe.fov = fov;
+  probe.aspect = aspect;
+  probe.filmOffset = 0;
+  probe.position.copy(position);
+  probe.lookAt(shot.target);
+  probe.updateMatrixWorld();
+  probe.updateProjectionMatrix();
+  const across = CROWN.clone().project(probe).x;
+  const down = TRUNK_FOOT.clone().project(probe).y;
+  const shift = -(2 * place.centre - 1 - across) * tanHalf(fov) * aspect * probe.getFilmWidth();
+  // Slid by `lift` of the frame's height, the picture moves twice that in the screen's -1 to 1.
+  const lift = (1 - 2 * place.foot - down) / 2;
+  return { position, target: shot.target.clone(), fov, shift, lift };
+};
+
+const copyFraming = (f: Framing): Framing => ({ position: f.position.clone(), target: f.target.clone(), fov: f.fov, shift: f.shift, lift: f.lift });
 
 const mixFraming = (out: Framing, a: Framing, b: Framing, t: number) => {
   out.position.lerpVectors(a.position, b.position, t);
   out.target.lerpVectors(a.target, b.target, t);
   out.fov = THREE.MathUtils.lerp(a.fov, b.fov, t);
   out.shift = THREE.MathUtils.lerp(a.shift, b.shift, t);
+  out.lift = THREE.MathUtils.lerp(a.lift, b.lift, t);
+};
+
+/**
+ * The picture slid up or down the frame by `lift` of its height: the camera's view offset, which three.js keeps
+ * through every change of size or field, set by hand rather than by `setViewOffset`, which would set the aspect too.
+ */
+const lens = (camera: THREE.PerspectiveCamera, lift: number) => {
+  if (Math.abs(lift) < 1e-6) {
+    if (camera.view) camera.view.enabled = false;
+    return;
+  }
+  camera.view = { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: lift, width: 1, height: 1 };
+};
+
+/** The camera on a framing. */
+const aim = (camera: THREE.PerspectiveCamera, f: Framing) => {
+  camera.position.copy(f.position);
+  camera.lookAt(f.target);
+  camera.fov = f.fov;
+  camera.filmOffset = f.shift;
+  lens(camera, f.lift);
+  camera.updateProjectionMatrix();
 };
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-const Shot: React.FC<{ free: boolean; fov: number; clear: number; motion: { moving: boolean } }> = ({ free, fov, clear, motion }) => {
+const Shot: React.FC<{ free: boolean; fov: number; clear: number; place: TreePlace | null; motion: { moving: boolean } }> = ({ free, fov, clear, place, motion }) => {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   const aspect = width / height;
   const shot = useMemo(() => composeShot(aspect), [aspect]);
   const plain = useMemo<Framing>(
-    () => ({ position: shot.position, target: shot.target, fov: THREE.MathUtils.lerp(fov, SHOT.phone.fov, shot.phone), shift: 0 }),
+    () => ({ position: shot.position, target: shot.target, fov: THREE.MathUtils.lerp(fov, SHOT.phone.fov, shot.phone), shift: 0, lift: 0 }),
     [shot, fov],
   );
-  const goal = useMemo(() => composeAside(plain, aspect, clear), [plain, aspect, clear]);
+  const goal = useMemo(() => (place ? composeRoom(plain, aspect, place) : composeAside(plain, aspect, clear)), [plain, aspect, clear, place]);
 
-  // Where the camera is now, and the move it's making, if any.
-  const rig = useRef<{ now: Framing | null; from: Framing | null; start: number; size: string }>({ now: null, from: null, start: 0, size: '' });
+  // Where the camera is now, and the move it's making, if any: from where, to where, how far along (0 to 1), and how
+  // fast it's going, in moves a second.
+  const rig = useRef<{ now: Framing | null; from: Framing | null; to: Framing | null; p: number; v: number; size: string }>({
+    now: null,
+    from: null,
+    to: null,
+    p: 0,
+    v: 0,
+    size: '',
+  });
 
   useLayoutEffect(() => {
     const r = rig.current;
@@ -198,9 +297,20 @@ const Shot: React.FC<{ free: boolean; fov: number; clear: number; motion: { movi
     if (!r.now || size !== r.size || free || reducedMotion()) {
       r.now = copyFraming(goal);
       r.from = null;
+      r.v = 0;
     } else {
+      // A move turned partway keeps its speed: what it was doing, as a share of the new move, along the new move's way.
+      let v = 0;
+      if (r.from && r.to && r.v) {
+        const was = moveOf(r.from, r.to);
+        const next = moveOf(r.now, goal);
+        const length = next.reduce((sum, d) => sum + d * d, 0);
+        if (length > 1e-9) v = (r.v * was.reduce((sum, d, i) => sum + d * next[i], 0)) / length;
+      }
       r.from = copyFraming(r.now);
-      r.start = performance.now();
+      r.to = copyFraming(goal);
+      r.p = 0;
+      r.v = v;
     }
     r.size = size;
     motion.moving = !!r.from;
@@ -208,16 +318,14 @@ const Shot: React.FC<{ free: boolean; fov: number; clear: number; motion: { movi
       // The free camera looks about from the plain shot, unslid.
       camera.fov = plain.fov;
       camera.filmOffset = 0;
+      lens(camera, 0);
+      camera.updateProjectionMatrix();
     } else {
-      camera.position.copy(r.now.position);
-      camera.lookAt(r.now.target);
-      camera.fov = r.now.fov;
-      camera.filmOffset = r.now.shift;
+      aim(camera, r.now);
     }
-    camera.updateProjectionMatrix();
   }, [camera, width, height, aspect, plain, goal, free, motion]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (free) {
       // Walking round the tree, the eye stays above the grass.
       const floor = groundHeight(camera.position.x, camera.position.z) + SHOT.minEyeHeight;
@@ -226,17 +334,22 @@ const Shot: React.FC<{ free: boolean; fov: number; clear: number; motion: { movi
     }
     const r = rig.current;
     if (!r.from || !r.now) return;
-    const t = Math.min(1, (performance.now() - r.start) / MOVE_MS);
-    mixFraming(r.now, r.from, goal, easeInOut(t));
-    if (t >= 1) {
+    // Along the move on its spring, in small steps, however long the frame was.
+    const dt = Math.min(delta, 1 / 20);
+    for (let t = 0; t < dt; t += 1 / 120) {
+      const h = Math.min(1 / 120, dt - t);
+      r.v += (MOVE_SPRING.stiffness * (1 - r.p) - MOVE_SPRING.damping * r.v) * h;
+      r.p += r.v * h;
+    }
+    const done = Math.abs(1 - r.p) < MOVE_REST && Math.abs(r.v) < MOVE_REST;
+    mixFraming(r.now, r.from, goal, done ? 1 : r.p);
+    if (done) {
       r.from = null;
+      r.to = null;
+      r.v = 0;
       motion.moving = false;
     }
-    camera.position.copy(r.now.position);
-    camera.lookAt(r.now.target);
-    camera.fov = r.now.fov;
-    camera.filmOffset = r.now.shift;
-    camera.updateProjectionMatrix();
+    aim(camera, r.now);
   }, -2);
 
   // The free camera turns about the shot's target, only so far either way, and
@@ -273,23 +386,45 @@ const Shot: React.FC<{ free: boolean; fov: number; clear: number; motion: { movi
 /* ─── Pace ─────────────────────────────────────────────────────── */
 
 /**
+ * What's still on its way somewhere, so a paused scene draws on until it's there: the season's colours turning, the
+ * night coming on or going, the air stilling or stirring again, the clouds thinning or coming back. Each is set as it
+ * starts, in a layout effect, and cleared by its own frame once it's arrived.
+ */
+interface Settling {
+  season: boolean;
+  dusk: boolean;
+  calm: boolean;
+  clouds: boolean;
+}
+
+/**
  * Draws a frame only as often as the scene needs: `PACE.calm` a second, and
  * the `PACE.full` rate only while the wind has a leaf or the camera is on the
  * move. An idle scene spends nearly all its life at the calm rate, so the
  * GPU does half the work or less. Paused — covered by something — it draws
- * nothing at all once it's up and the camera's at rest, until it's let go.
- * Only when the Canvas is set to draw nothing on its own
- * (`frameloop="never"`); any other Canvas draws at its own pace.
+ * nothing at all once it's up, the camera's at rest and nothing's still
+ * turning (`Settling`), until it's let go or something changes (`wake`). Only when the Canvas is set to draw nothing on its
+ * own (`frameloop="never"`); any other Canvas draws at its own pace.
  */
-const Pacer: React.FC<{ wind: Gusts; stars: ShootingStars; motion: { moving: boolean }; drawn: { frames: number }; paused: boolean }> = ({ wind, stars, motion, drawn, paused }) => {
+const Pacer: React.FC<{
+  wind: Gusts;
+  stars: ShootingStars;
+  motion: { moving: boolean };
+  settling: Settling;
+  drawn: { frames: number };
+  paused: boolean;
+  /** Changes whenever something the scene shows does, so a paused scene draws it in. */
+  wake: string;
+}> = ({ wind, stars, motion, settling, drawn, paused, wake }) => {
   const frameloop = useThree((s) => s.frameloop);
 
   useEffect(() => {
     if (frameloop !== 'never') return;
     let raf = 0;
     let last = -Infinity;
+    const busy = () => motion.moving || settling.season || settling.dusk || settling.calm || settling.clouds;
     const tick = (now: number) => {
-      if (paused && drawn.frames >= 2 && !motion.moving) return;
+      if (paused && drawn.frames >= 2 && !busy()) return;
       raf = requestAnimationFrame(tick);
       // A little slack, so a 60 Hz screen asked for 30 shows every other frame rather than drifting.
       if (now - last < 1000 / (wind.carrying || motion.moving || stars.falling ? PACE.full : PACE.calm) - 2) return;
@@ -298,7 +433,7 @@ const Pacer: React.FC<{ wind: Gusts; stars: ShootingStars; motion: { moving: boo
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [wind, stars, motion, drawn, paused, frameloop]);
+  }, [wind, stars, motion, settling, drawn, paused, frameloop, wake]);
 
   // A canvas resized is a canvas cleared: paused, it's drawn once more at its new size, so the scene round the
   // edges of what covers it stays.
@@ -338,6 +473,8 @@ const offSegment = (p: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2) => {
  * it wakes again at home, in shares a second.
  */
 const FLOWERS_BESIDE = 0.05;
+/** How long the clouds take to thin away beside a pane, or come back: about as long as the camera's own move takes to settle. */
+const CLOUDS_THIN_S = 1.2;
 const CALMING = 0.4;
 const WAKING = 0.8;
 
@@ -356,7 +493,7 @@ const useWind = (wind: Gusts, model: MapleModel, uniforms: SceneUniforms) => {
 };
 
 /** A change of season is a slow turn of the colours, not a cut. Once they've turned, it rests. */
-const useSeason = (uniforms: SceneUniforms, season: Season) => {
+const useSeason = (uniforms: SceneUniforms, season: Season, settling: Settling) => {
   const turn = useMemo(() => {
     const p = PALETTES[season];
     const pairs: [THREE.Vector3, THREE.Vector3][] = [];
@@ -368,9 +505,12 @@ const useSeason = (uniforms: SceneUniforms, season: Season) => {
     pair(uniforms.uGrove.value, p.grove);
     return { pairs, settled: false };
   }, [uniforms, season]);
+  useLayoutEffect(() => {
+    settling.season = true;
+  }, [turn, settling]);
 
   useFrame((_, dt) => {
-    if (turn.settled) return;
+    if (turn.settled) return void (settling.season = false);
     const k = 1 - Math.exp(-Math.min(dt, 1 / 20) * 2.2);
     let left = 0;
     for (const [colour, target] of turn.pairs) {
@@ -380,19 +520,47 @@ const useSeason = (uniforms: SceneUniforms, season: Season) => {
     if (left < 1e-7) {
       for (const [colour, target] of turn.pairs) colour.copy(target);
       turn.settled = true;
+      settling.season = false;
     }
   });
 };
 
 /** Night comes on, and goes, as dusk would: over a few seconds, eased at either end, not a cut. Then it rests. */
-const useDusk = (uniforms: SceneUniforms, dusk: boolean) => {
+const useDusk = (uniforms: SceneUniforms, dusk: boolean, settling: Settling) => {
   const at = useRef(uniforms.uDusk.value);
+  useLayoutEffect(() => {
+    settling.dusk = at.current !== (dusk ? 1 : 0);
+  }, [dusk, settling]);
   useFrame((_, dt) => {
     const want = dusk ? 1 : 0;
-    if (at.current === want) return;
+    if (at.current === want) return void (settling.dusk = false);
     const by = Math.min(dt, 1 / 20) / EVENING.turn;
     at.current = want > at.current ? Math.min(want, at.current + by) : Math.max(want, at.current - by);
     uniforms.uDusk.value = THREE.MathUtils.smoothstep(at.current, 0, 1);
+    settling.dusk = at.current !== want;
+  });
+};
+
+/** How long the room's tree takes to come into its own, within the camera's move, and to go back to its own at home. */
+const CALM_S = { still: 1.1, stir: 1.4 };
+
+/**
+ * In a section's room (`uCalm`) the trunk widens (`TREE.roomGirth`), so the tree reads as sturdy at its small size,
+ * and what the wind carries is put away, as it would only cross the glass. The tree sways on, as ever. At home it
+ * goes back to its own girth, and the wind carries things again.
+ */
+const useCalm = (uniforms: SceneUniforms, calm: boolean, settling: Settling) => {
+  const at = useRef(uniforms.uCalm.value);
+  useLayoutEffect(() => {
+    settling.calm = at.current !== (calm ? 1 : 0);
+  }, [calm, settling]);
+  useFrame((_, dt) => {
+    const want = calm ? 1 : 0;
+    if (at.current === want) return void (settling.calm = false);
+    const by = Math.min(dt, 1 / 20) / (calm ? CALM_S.still : CALM_S.stir);
+    at.current = reducedMotion() ? want : want > at.current ? Math.min(want, at.current + by) : Math.max(want, at.current - by);
+    uniforms.uCalm.value = THREE.MathUtils.smoothstep(at.current, 0, 1);
+    settling.calm = at.current !== want;
   });
 };
 
@@ -411,14 +579,21 @@ const MapleScene: React.FC<{
    * draws back and slides the picture over, so the tree stands in what's left.
    */
   clear?: number;
+  /**
+   * In a section's room, where the tree stands in the column at the left: where it stands, and how big. Over
+   * `clear`, when it's given.
+   */
+  place?: TreePlace | null;
   /** Hold the wind: no gust or breeze begins, and the tree only sways. */
   still?: boolean;
+  /** Still the air altogether: the tree comes to rest, its trunk sturdier, and what the wind carries is put away. */
+  calm?: boolean;
   /** Covered: stop drawing, once the scene is up and the camera's at rest, until this goes false. */
   paused?: boolean;
   /** Called once, when the scene has drawn its first frames. */
   onReady?: () => void;
   handle?: React.MutableRefObject<MapleHandle | null>;
-}> = ({ season, dusk = false, freeCamera = false, fov = SHOT.fov, clear = 1, still = false, paused = false, onReady, handle }) => {
+}> = ({ season, dusk = false, freeCamera = false, fov = SHOT.fov, clear = 1, place = null, still = false, calm = false, paused = false, onReady, handle }) => {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -426,6 +601,9 @@ const MapleScene: React.FC<{
   const initialSeason = useRef(season).current;
   // Opened in dark mode, it's evening from the first frame: the light only turns when it's changed.
   const initialDusk = useRef(dusk).current;
+  // Opened on a section (its address), the air's still and the clouds thinned away from the first frame.
+  const initialCalm = useRef(calm).current;
+  const initialStill = useRef(still).current;
   const world = useMemo(() => {
     const model = buildMaple();
     const atlas = makeLeafAtlas();
@@ -434,6 +612,7 @@ const MapleScene: React.FC<{
     const groveAtlas = makeGroveAtlas();
     const puffAtlas = makePuffAtlas();
     const uniforms = createUniforms(initialSeason, initialDusk);
+    uniforms.uCalm.value = initialCalm ? 1 : 0;
 
     // Where the crown's shadow falls on level ground at the tree's foot, and how far it can reach.
     const sun = uniforms.uCastSun.value;
@@ -473,6 +652,7 @@ const MapleScene: React.FC<{
       uniforms,
       drawn: { frames: 0 },
       motion: { moving: false },
+      settling: { season: false, dusk: false, calm: false, clouds: false } as Settling,
       wind: new Gusts(Math.random),
       stars: new ShootingStars(sky.uniforms as never, [...skyline, groveTops(grove)], model.lobes),
       geometry: {
@@ -498,7 +678,10 @@ const MapleScene: React.FC<{
         sky,
       },
     };
-  }, [initialSeason, initialDusk]);
+  }, [initialSeason, initialDusk, initialCalm]);
+  useLayoutEffect(() => {
+    if (initialStill) world.material.clouds.uniforms.uThin.value = 1;
+  }, [world, initialStill]);
 
   useEffect(
     () => () => {
@@ -535,6 +718,27 @@ const MapleScene: React.FC<{
         return { position: eye.position, target, fov: (eye as THREE.PerspectiveCamera).fov };
       },
       frames: () => world.drawn.frames,
+      sky: (across, up) => {
+        const { camera: eye, gl: renderer } = get();
+        const box = renderer.domElement.getBoundingClientRect();
+        spot.copy(skyPoint(across, up)).project(eye);
+        return { x: box.left + ((spot.x + 1) / 2) * box.width, y: box.top + ((1 - spot.y) / 2) * box.height };
+      },
+      clouds: (at = wind.time) => {
+        const { camera: eye, gl: renderer } = get();
+        const box = renderer.domElement.getBoundingClientRect();
+        const side = new THREE.Vector3().setFromMatrixColumn(eye.matrixWorld, 0).setY(0).normalize();
+        const page = (p: THREE.Vector3) => {
+          spot.copy(p).project(eye);
+          return { x: box.left + ((spot.x + 1) / 2) * box.width, y: box.top + ((1 - spot.y) / 2) * box.height };
+        };
+        return CLOUD_BOXES.map((c) => {
+          const middle = driftedCentre(c.centre, at);
+          const a = page(middle.clone().addScaledVector(side, c.left).setY(middle.y + c.top));
+          const b = page(middle.clone().addScaledVector(side, c.right).setY(middle.y + c.bottom));
+          return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), right: Math.max(a.x, b.x), bottom: Math.max(a.y, b.y) };
+        });
+      },
       treeAt: (x, y) => {
         const { camera: eye, gl: renderer } = get();
         const box = renderer.domElement.getBoundingClientRect();
@@ -569,18 +773,19 @@ const MapleScene: React.FC<{
   }, [handle, world, get]);
 
   useWind(world.wind, world.model, world.uniforms);
-  useSeason(world.uniforms, season);
-  useDusk(world.uniforms, dusk);
+  useSeason(world.uniforms, season, world.settling);
+  useDusk(world.uniforms, dusk, world.settling);
+  useCalm(world.uniforms, calm, world.settling);
 
   useEffect(() => {
     world.wind.held = still;
   }, [world, still]);
 
-  const calm = useRef(still);
-  calm.current = still;
+  const held = useRef(still);
+  held.current = still;
   useFrame((_, dt) => {
     const share = world.material.daisies.uniforms.uSwayShare;
-    const want = calm.current ? FLOWERS_BESIDE : 1;
+    const want = held.current ? FLOWERS_BESIDE : 1;
     if (share.value === want) return;
     const by = Math.min(dt, 1 / 20) * (want < share.value ? CALMING : WAKING);
     share.value = want < share.value ? Math.max(want, share.value - by) : Math.min(want, share.value + by);
@@ -602,19 +807,51 @@ const MapleScene: React.FC<{
     world.drawn.frames++;
   });
 
+  // Beside a pane the clouds thin away, as the camera makes its move, and come back as it's closed: the sections'
+  // stack stands at the top left then, in the clouds' path (BAND in clouds.ts), and its words keep clear sky behind them.
+  useLayoutEffect(() => {
+    world.settling.clouds = world.material.clouds.uniforms.uThin.value !== (still ? 1 : 0);
+  }, [world, still]);
+  useFrame((_, dt) => {
+    const thin = world.material.clouds.uniforms.uThin;
+    const want = held.current ? 1 : 0;
+    if (thin.value === want) return void (world.settling.clouds = false);
+    if (reducedMotion()) thin.value = want;
+    else {
+      const by = Math.min(dt, 1 / 20) / CLOUDS_THIN_S;
+      thin.value = want > thin.value ? Math.min(want, thin.value + by) : Math.max(want, thin.value - by);
+    }
+    world.settling.clouds = thin.value !== want;
+  });
+
   // By night the sky is clear, and now and then a star falls in it: not with a pane open, nor for anyone who'd rather
-  // nothing moved that needn't. The clouds, dissolved by then, stop being drawn at all.
+  // nothing moved that needn't. The clouds, dissolved by then (or thinned away beside a pane), stop being drawn at all.
   const clouds = useRef<THREE.Mesh>(null);
   useFrame((_, dt) => {
     const night = world.uniforms.uDusk.value;
-    if (clouds.current) clouds.current.visible = night < 1;
-    world.stars.update(Math.min(dt, 1 / 10), camera as THREE.PerspectiveCamera, night === 1, !calm.current && !world.motion.moving && !reducedMotion());
+    if (clouds.current) clouds.current.visible = night < 1 && world.material.clouds.uniforms.uThin.value < 1;
+    world.stars.update(Math.min(dt, 1 / 10), camera as THREE.PerspectiveCamera, night === 1, !held.current && !world.motion.moving && !reducedMotion());
+  });
+
+  // What the wind carries — a leaf in flight, the lines of a gust or a breeze — is put away in a section's room, where
+  // it would only pass behind the glass, a blur. It's there again at home.
+  const carried = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (carried.current) carried.current.visible = world.uniforms.uCalm.value < 1;
   });
 
   return (
     <>
-      <Pacer wind={world.wind} stars={world.stars} motion={world.motion} drawn={world.drawn} paused={paused} />
-      <Shot free={freeCamera} fov={fov} clear={clear} motion={world.motion} />
+      <Pacer
+        wind={world.wind}
+        stars={world.stars}
+        motion={world.motion}
+        settling={world.settling}
+        drawn={world.drawn}
+        paused={paused}
+        wake={`${season}:${dusk}:${calm}:${still}`}
+      />
+      <Shot free={freeCamera} fov={fov} clear={clear} place={place} motion={world.motion} />
       <mesh ref={sky} geometry={world.geometry.sky} material={world.material.sky} renderOrder={1} frustumCulled={false} />
       <mesh ref={clouds} geometry={world.geometry.clouds} material={world.material.clouds} />
       <mesh geometry={world.geometry.farRidge} material={world.material.farRidge} />
@@ -626,7 +863,9 @@ const MapleScene: React.FC<{
       <mesh geometry={world.model.wood} material={world.material.wood} />
       <primitive object={world.cores} />
       <mesh geometry={world.model.leaves} material={world.material.leaves} />
-      <Flights model={world.model} wind={world.wind} uniforms={world.uniforms} atlas={world.atlas} />
+      <group ref={carried}>
+        <Flights model={world.model} wind={world.wind} uniforms={world.uniforms} atlas={world.atlas} />
+      </group>
       <InkPass />
     </>
   );

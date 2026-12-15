@@ -57,6 +57,8 @@ interface Bough {
   sides: number;
   /** The trunk's foot, which spreads into roots. */
   flare?: boolean;
+  /** The trunk, or a stem it divides into: widened in a section's room (`aGirth`, `TREE.roomGirth`). */
+  girth?: boolean;
 }
 
 const tmp = new THREE.Vector3();
@@ -89,6 +91,8 @@ class WoodBuilder {
   normals: number[] = [];
   /** Distance along the bough and the way round it, for the bark's grain. */
   bark: number[] = [];
+  /** Out from the bough's own line to each point on it, for the trunk and its stems; nothing for the rest. */
+  girth: number[] = [];
   index: number[] = [];
 
   add(s: Bough) {
@@ -123,6 +127,8 @@ class WoodBuilder {
         const r = radius * (s.flare ? flare(a, p.y) : 1);
         this.positions.push(p.x + dir.x * r, p.y + dir.y * r, p.z + dir.z * r);
         this.normals.push(dir.x, dir.y, dir.z);
+        if (s.girth) this.girth.push(dir.x * r, dir.y * r, dir.z * r);
+        else this.girth.push(0, 0, 0);
         this.bark.push(along, j / s.sides);
       }
     }
@@ -142,6 +148,7 @@ class WoodBuilder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     g.setAttribute('aBark', new THREE.Float32BufferAttribute(this.bark, 2));
+    g.setAttribute('aGirth', new THREE.Float32BufferAttribute(this.girth, 3));
     g.setIndex(this.index);
     g.computeBoundingSphere();
     return g;
@@ -210,6 +217,7 @@ export function buildMaple(seed = TREE.seed): MapleModel {
     rings: 24,
     sides: 14,
     flare: true,
+    girth: true,
   });
   const limbFoot = fork.clone().add(new THREE.Vector3(0, -0.3, 0));
 
@@ -254,7 +262,7 @@ export function buildMaple(seed = TREE.seed): MapleModel {
     const stemEnd = fork.clone().lerp(aim, 0.22).addScaledVector(UP, 0.75 + 0.25 * si);
     const sr0 = trunkTop * Math.pow(carried / (lobes.length - 1), 0.4) * 1.05;
     const sr1 = sr0 * 0.8;
-    wood.add({ a: limbFoot, c: bowed(limbFoot, stemEnd, 0.05), b: stemEnd, r0: sr0, r1: sr1, rings: 9, sides: 11 });
+    wood.add({ a: limbFoot, c: bowed(limbFoot, stemEnd, 0.05), b: stemEnd, r0: sr0, r1: sr1, rings: 9, sides: 11, girth: true });
     // The limbs set out from a little inside the stem's end.
     const from = stemEnd.clone().addScaledVector(tmp.subVectors(stemEnd, limbFoot).normalize(), -0.18);
 

@@ -420,7 +420,7 @@ const MuseumRoom: React.FC = () => {
         <ThemeToggle visible={isReady && !selected} theme={theme} onToggle={toggleTheme} compact={compact} />
       </div>
       <Link
-        to="/#about"
+        to="/"
         onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
         className={`${pillClass(theme, compact)} absolute z-40 flex items-center justify-center font-serif font-medium italic active:scale-95 ${
           compact

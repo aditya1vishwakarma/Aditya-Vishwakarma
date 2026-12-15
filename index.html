@@ -32,20 +32,34 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap"
     rel="stylesheet">
-  <!-- Switzer, for the home page's name and title and for the pieces (WritingLayout). Declared up front, as Newsreader
-       is, so the name and title wait for it (HomeHero waits on the fonts) rather than coming in in Helvetica and
-       changing. Variable, upright and italic, every weight in two files; the upright's fetched for the name, the
-       italic once a piece uses it. -->
+  <!-- The site's two faces, from Fontshare: Switzer, for everything that's read (the panes' words, the pieces, the
+       sections' stack); and Clash Grotesk, for the headings and the home page's name. Declared up front, as
+       Newsreader is, so the name waits for its face (HomeHero waits on the fonts) rather than coming in in Helvetica
+       and changing. Each is variable, every weight in a file: Switzer upright and italic, Clash Grotesk upright.
+       A request apiece: Fontshare reads only the first family of a request that names two. -->
   <link rel="preconnect" href="https://api.fontshare.com">
   <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
   <link href="https://api.fontshare.com/v2/css?f[]=switzer@1,2&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-grotesk@1&display=swap" rel="stylesheet">
+
+  <!-- The address, put right before anything reads it. The site's addresses used to be on the hash (/#/works/placemarks):
+       a link like that, shared before, is turned into the plain path it means (/works/placemarks), so it still lands.
+       And a trailing slash is taken off (/works/ → /works), as GitHub Pages adds one to an address that's also a
+       folder. -->
+  <script>
+    (function () {
+      if (location.hash.indexOf('#/') === 0) history.replaceState(null, '', location.hash.slice(1));
+      var path = location.pathname.replace(/\/+$/, '') || '/';
+      if (path !== location.pathname) history.replaceState(null, '', path + location.search + location.hash);
+    })();
+  </script>
 
   <!-- The meadow, from the very first paint, by day or night: nothing has loaded yet to paint it. Colours as MEADOW and
        EDGES in components/Home/HomeHero.tsx, which takes over from this. Night if the device is dark, unless the
        controls turned it against the device (components/Home/theme.ts). The museum has its own look. -->
   <script>
     (function () {
-      if (/^#\/(mindmuseum|moodboard)/i.test(location.hash)) return;
+      if (/^\/(mindmuseum|moodboard)/i.test(location.pathname)) return;
       var night = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       try {
         var chosen = localStorage.getItem('site-theme-override');

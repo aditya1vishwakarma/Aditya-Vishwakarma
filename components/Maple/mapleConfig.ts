@@ -28,6 +28,12 @@ export const TREE = {
    */
   clumpsPerLobe: 6,
   clumpRadius: 0.48,
+  /**
+   * In a section's room, where the tree stands small in the left column, the trunk and the stems it divides into are
+   * this much wider, so it reads as sturdy at that size: 0.15 is 15%. It eases in with the camera's move and out
+   * again at home (`uCalm`).
+   */
+  roomGirth: 0.15,
 };
 
 /** At most this many leaf masses; the shaders loop over them for shadow. */
@@ -163,9 +169,9 @@ export const SCENE_COLOURS = {
   /** Trees far off that keep their green through the year. */
   evergreen: ['#36604D', '#4F8352', '#6FA25C', '#8CBB68'] as Ramp,
   /**
-   * Daisies: petals in shade and in sun — white, and on the far hill a
-   * pastel pink and a butter yellow too, kept soft so they don't call the
-   * eye from the tree — and their eyes.
+   * Daisies: petals in shade and in sun — white (only on the far hill), a
+   * pastel pink and a butter yellow, kept soft so they don't call the eye
+   * from the tree — and their eyes.
    */
   petal: [
     ['#DCDDEA', '#FFFFFF'],
