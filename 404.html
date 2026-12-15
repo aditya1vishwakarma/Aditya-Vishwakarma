@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Aditya Vishwakarma | Portfolio</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+
+  <!-- URL Preview Meta Tags -->
+  <meta property="og:title" content="Aditya Vishwakarma | Portfolio" />
+  <meta property="og:description" content="Aditya Vishwakarma" />
+  <meta property="og:url" content="https://adityavishwakarma.com/" />
+  <meta property="og:site_name" content="Aditya Vishwakarma" />
+  <meta property="og:image" content="https://adityavishwakarma.com/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A maple on a grassy knoll under a blue sky, with Aditya Vishwakarma written above it" />
+  <meta property="og:type" content="website" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Aditya Vishwakarma | Portfolio" />
+  <meta name="twitter:description" content="Portfolio" />
+  <meta name="twitter:image" content="https://adityavishwakarma.com/og-image.jpg" />
+  <meta name="twitter:image:alt" content="A maple on a grassy knoll under a blue sky, with Aditya Vishwakarma written above it" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap"
+    rel="stylesheet">
+  <!-- The site's two faces, from Fontshare: Switzer, for everything that's read (the panes' words, the pieces, the
+       sections' stack); and Clash Grotesk, for the headings and the home page's name. Declared up front, as
+       Newsreader is, so the name waits for its face (HomeHero waits on the fonts) rather than coming in in Helvetica
+       and changing. Each is variable, every weight in a file: Switzer upright and italic, Clash Grotesk upright.
+       A request apiece: Fontshare reads only the first family of a request that names two. -->
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@1,2&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-grotesk@1&display=swap" rel="stylesheet">
+
+  <!-- The address, put right before anything reads it. The site's addresses used to be on the hash (/#/works/placemarks):
+       a link like that, shared before, is turned into the plain path it means (/works/placemarks), so it still lands.
+       And a trailing slash is taken off (/works/ → /works), as GitHub Pages adds one to an address that's also a
+       folder. -->
+  <script>
+    (function () {
+      if (location.hash.indexOf('#/') === 0) history.replaceState(null, '', location.hash.slice(1));
+      var path = location.pathname.replace(/\/+$/, '') || '/';
+      if (path !== location.pathname) history.replaceState(null, '', path + location.search + location.hash);
+    })();
+  </script>
+
+  <!-- The meadow, from the very first paint, by day or night: nothing has loaded yet to paint it. Colours as MEADOW and
+       EDGES in components/Home/HomeHero.tsx, which takes over from this. Night if the device is dark, unless the
+       controls turned it against the device (components/Home/theme.ts). The museum has its own look. -->
+  <script>
+    (function () {
+      if (/^\/(mindmuseum|moodboard)/i.test(location.pathname)) return;
+      var night = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      try {
+        var chosen = localStorage.getItem('site-theme-override');
+        if (chosen === 'dark' || chosen === 'light') night = chosen === 'dark';
+      } catch (e) {}
+      document.documentElement.dataset.boot = night ? 'night' : 'day';
+    })();
+  </script>
+
+  <style>
+    html[data-boot='day'] {
+      background-color: #69B9EC;
+      --boot-meadow: linear-gradient(180deg, #4FADE8 0%, #73BDEC 30%, #A6D4EE 49%, #A9CDB9 52%, #9CC86A 60%, #8ABE5A 100%);
+    }
+
+    html[data-boot='night'] {
+      background-color: #1C284E;
+      --boot-meadow: linear-gradient(180deg, #1B264C 0%, #2A3F67 30%, #3D5A7B 49%, #425750 52%, #496545 60%, #4A693A 100%);
+    }
+
+    html[data-boot]::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image: var(--boot-meadow);
+    }
+
+    html[data-boot] body {
+      background: transparent;
+    }
+
+    body {
+      background-color: #FBFAF8;
+      color: #333333;
+      overflow-x: hidden;
+      font-optical-sizing: auto;
+    }
+
+    /* Custom scrollbar for premium feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #FBFAF8;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+
+    /* 3D Flip Utilities */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+
+    /* Water Ripple Animation */
+    @keyframes ripple {
+      0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translate(-50%, -50%) scale(25);
+        opacity: 0;
+      }
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-B171VAYG.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BXIA4505.css">
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+
+</html>
