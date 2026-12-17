@@ -167,7 +167,7 @@ const Neighbour: React.FC<{ to: PieceLink; dir: 'prev' | 'next' }> = ({ to, dir 
     </span>
   );
   const name = (
-    <span data-neighbour-name="" className={`relative font-heading font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>
+    <span data-neighbour-name="" className={`relative font-heading font-normal leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 ${TURNED} ${NEIGHBOUR}`}>
       {to.title}
     </span>
   );
@@ -304,7 +304,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
       style={pad}
       // On its way out, so the plan reads the piece coming in beside it.
       data-going={present ? undefined : ''}
-      className="writing-piece font-switzer pb-24 pt-5 selection:bg-moss/20 selection:text-moss-light md:pt-8 split:-mx-[var(--pad-x)] split:-mb-[var(--pad-bottom)] split:-mt-[var(--pad-top)] split:grid split:min-h-[var(--pane-h)] split:grid-cols-[clamp(340px,30vw,460px)_minmax(0,1fr)] split:p-0"
+      className="writing-piece font-sans pb-24 pt-5 selection:bg-moss/20 selection:text-moss-light md:pt-8 split:-mx-[var(--pad-x)] split:-mb-[var(--pad-bottom)] split:-mt-[var(--pad-top)] split:grid split:min-h-[var(--pane-h)] split:grid-cols-[clamp(340px,30vw,460px)_minmax(0,1fr)] split:p-0"
     >
       <aside
         ref={column}
@@ -335,7 +335,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
                 ref={heading}
                 {...lead}
                 {...named}
-                className="font-heading font-medium leading-[0.95] tracking-[-0.01em] text-charcoal outline-none hyphens-manual [font-size:var(--title,64px)] [text-box:trim-start_cap_alphabetic] [text-wrap:balance]"
+                className="font-heading font-normal leading-[0.95] tracking-[-0.02em] text-charcoal outline-none hyphens-manual [font-size:var(--title,64px)] [text-box:trim-start_cap_alphabetic] [text-wrap:balance]"
               >
                 {title.split(/\s+/).map((word, i) => (
                   <React.Fragment key={i}>
@@ -351,7 +351,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
               // In proportion to the title, and split in two, no larger than the glass's height allows either.
               <motion.p
                 {...follow}
-                className="mt-[clamp(14px,calc(var(--title,64px)*0.18),24px)] text-[length:clamp(18px,calc(var(--title,64px)*0.18),24px)] font-medium leading-[1.3] tracking-[-0.01em] text-charcoal/75 [text-wrap:pretty] split:mt-[clamp(8px,min(calc(var(--title,64px)*0.18),var(--col-sub)),24px)] split:text-[length:clamp(14px,min(calc(var(--title,64px)*0.18),var(--col-sub)),24px)]">
+                className="mt-[clamp(14px,calc(var(--title,64px)*0.18),24px)] font-heading text-[length:clamp(18px,calc(var(--title,64px)*0.18),24px)] font-normal leading-[1.3] tracking-[-0.01em] text-charcoal/75 [text-wrap:pretty] split:mt-[clamp(8px,min(calc(var(--title,64px)*0.18),var(--col-sub)),24px)] split:text-[length:clamp(14px,min(calc(var(--title,64px)*0.18),var(--col-sub)),24px)]">
                 {subtitle}
               </motion.p>
             )}
@@ -392,7 +392,7 @@ const WritingLayout: React.FC<WritingLayoutProps> = (props) => {
             className="pointer-events-none absolute inset-y-0 right-0 z-10 hidden w-14 bg-gradient-to-l from-charcoal/[0.08] to-transparent split:block"
           />
         )}
-        <article className="writing-flow fluid-text-body font-light text-charcoal/85 split:pt-[var(--col-y)]">{children}</article>
+        <article className="writing-flow fluid-text-body font-normal text-charcoal/85 split:pt-[var(--col-y)]">{children}</article>
         <div aria-hidden="true" className="h-16 shrink-0" />
 
         {(prev || next) && (

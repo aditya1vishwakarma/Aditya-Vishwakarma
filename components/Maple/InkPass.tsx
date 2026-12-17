@@ -2,12 +2,13 @@ import React, { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { INK } from './mapleConfig';
-import { makeInkMaterial, makeSmoothMaterial } from './materials';
+import { makeInkMaterial, makeScreenMaterial } from './materials';
 
 /**
  * Takes over drawing the frame, in three passes: the scene is painted into
  * an offscreen target that keeps its depth; inked and laid on paper; then
- * smoothed onto the screen with FXAA.
+ * smoothed onto the screen with FXAA, and given what of the digital escape
+ * is the screen's: a fringe of colour toward its edges (`makeScreenMaterial`).
  *
  * Nothing is multisampled. At full-screen sizes a multisampled target costs
  * several times the memory of all three passes put together, and FXAA gives
@@ -34,7 +35,7 @@ const InkPass: React.FC = () => {
     ink.uniforms.uClumpLine.value = INK.clumpLine;
     ink.uniforms.uClumpShadow.value = INK.clumpShadow;
     ink.uniforms.uClumpReach.value = INK.clumpShadowWidth;
-    const smooth = makeSmoothMaterial();
+    const smooth = makeScreenMaterial();
     smooth.uniforms.tDiffuse.value = inked.texture;
     // One triangle that covers the screen, drawn once with each pass's material.
     const geometry = new THREE.BufferGeometry();
@@ -67,6 +68,7 @@ const InkPass: React.FC = () => {
     pass.ink.uniforms.uRes.value.set(w, h);
     pass.ink.uniforms.uDpr.value = dpr;
     pass.smooth.uniforms.resolution.value.set(1 / w, 1 / h);
+    pass.smooth.uniforms.uDpr.value = dpr;
   }, [pass, width, height, dpr]);
 
   useFrame(() => {

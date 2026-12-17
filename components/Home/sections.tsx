@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion as motionComponent, useIsPresent, useReducedMotion } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Github, Instagram, Linkedin, Mail, Twitter } from 'lucide-react';
-import { BLOG_POSTS, PHOTOS, PROJECTS, SOCIAL_LINKS } from '../../constants';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { BLOG_POSTS, PHOTOS, PROJECTS } from '../../constants';
 import type { Project } from '../../types';
 import Squircle from '../UI/Squircle';
 import { PANE_PAD, PANE_TITLE, PULL, usePaneClosing, usePaneHeld, usePaneLook, usePaneSettled, usePaneTitle, usePieceMotion, type PaneLook, type Rect } from './SectionPane';
@@ -25,10 +25,10 @@ const { useLocation, useNavigate } = ReactRouterDOM as any;
  */
 
 /**
- * A name on a list, or a heading on a pane: the headings' face, Clash Grotesk, medium, tracked in a touch, as a
- * piece's headings are (WritingLayout, Prose), so the lists and the pieces read as one, over Switzer's body.
+ * A name on a list, or a heading on a pane: the headings' face, Switzer, medium, tracked in a touch, as a piece's
+ * headings are (WritingLayout, Prose), so the lists and the pieces read as one, over Clash Grotesk's text.
  */
-const HEADING = 'font-heading font-medium tracking-[-0.01em] text-charcoal';
+const HEADING = 'font-heading font-normal tracking-[-0.01em] text-charcoal';
 
 // Strong enough to read on the glass wherever it floats: 4.5:1 and up, as small text needs. A touch smaller on a phone.
 const DETAIL = 'font-sans text-[10.5px] uppercase tracking-[0.15em] roomy:text-[11.5px] roomy:tracking-[0.16em]';
@@ -142,13 +142,14 @@ const CardFill: React.FC = () => (
 /**
  * A card's arrow: hidden until the card is pointed at, then sliding in from the left, as on the home page's cards.
  * Or always `shown`, where nothing will point at it — a touch screen — and it's the sign there's somewhere to go.
+ * In moss, or in the `tone` of what it's on (a selected work's card, in the card's ink).
  */
-const CardArrow: React.FC<{ size?: number; className?: string; shown?: boolean }> = ({ size = 22, className = '', shown = false }) => (
+const CardArrow: React.FC<{ size?: number; className?: string; shown?: boolean; tone?: string }> = ({ size = 22, className = '', shown = false, tone = 'text-moss' }) => (
   <ArrowRight
     size={size}
     strokeWidth={1.5}
     aria-hidden="true"
-    className={`shrink-0 text-moss transition-all duration-500 ease-[cubic-bezier(0.25,0.1,0.25,1.0)] ${
+    className={`shrink-0 ${tone} transition-all duration-500 ease-[cubic-bezier(0.25,0.1,0.25,1.0)] ${
       shown
         ? ''
         : 'opacity-0 -translate-x-3 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 group-data-[lifted]:translate-x-0 group-data-[lifted]:opacity-100'
@@ -195,6 +196,11 @@ const heldImages = new Map<string, HTMLImageElement>();
  * already in hand when it's drawn is shown as soon as it's decoded, load
  * event or no.
  */
+/**
+ * How a picture grows as its card is pointed at, and pulls into focus as it comes in: held or not, the same. Tailwind
+ * grows things by `scale`, a property of its own, not by `transform`: both are eased, or the growing snaps.
+ */
+const GROW_EASE = 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), scale 0.7s cubic-bezier(0.16, 1, 0.3, 1)';
 const PaneImage: React.FC<{ src: string; grow: string; alt?: string; onError?: React.ReactEventHandler<HTMLImageElement> }> = ({ src, grow, alt = '', onError }) => {
   const settled = usePaneSettled();
   // Already in hand (fetched and decoded ahead, or shown before): it comes in with its card, with no wait and no fade.
@@ -222,7 +228,7 @@ const PaneImage: React.FC<{ src: string; grow: string; alt?: string; onError?: R
     },
     [ready],
   );
-  if (held) return <img src={src} alt={alt} decoding="sync" className={`h-full w-full object-cover ${grow}`} />;
+  if (held) return <img src={src} alt={alt} decoding="sync" className={`h-full w-full object-cover ${grow}`} style={{ transition: GROW_EASE }} />;
   if (!settled || !turn) return null;
   return (
     <img
@@ -234,7 +240,7 @@ const PaneImage: React.FC<{ src: string; grow: string; alt?: string; onError?: R
       onError={onError}
       // Coming in, it pulls into focus as it fades up, as a lens finding it would.
       className={`h-full w-full object-cover ${grow} ${shown ? 'opacity-100' : 'opacity-0 motion-safe:scale-[1.02] motion-safe:blur-[6px]'}`}
-      style={{ transition: 'opacity 0.45s ease, filter 0.45s ease, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)' }}
+      style={{ transition: `opacity 0.45s ease, filter 0.45s ease, ${GROW_EASE}` }}
     />
   );
 };
@@ -293,57 +299,37 @@ const usePaneRoom = (inside: React.RefObject<HTMLElement | null>) => {
 
 let workAsked = false;
 
-/** Start the selected projects' pictures loading, once, so the cards are full by the time Work opens. */
+/** Start the projects' pictures loading, once, so the cards are full by the time Work opens: the selected works', then the un-selected's stills. */
 export const prefetchWork = () => {
   if (workAsked) return;
   workAsked = true;
   for (const p of PROJECTS) if (p.isSelected && p.imageUrl) preload(p.imageUrl);
+  for (const p of PROJECTS) {
+    for (const ph of p.preview?.phones ?? []) preload(ph.still);
+    if (p.preview?.window) preload(p.preview.window.src);
+  }
 };
 
 /**
- * Selected works to a view: three on a list's glass, four opened out or in a
- * section's room. Past that, they're swiped across, the next one just showing
- * at the edge, so it's plain there are more.
- */
-const PER_VIEW: Record<PaneLook, number> = { select: 3, view: 4, room: 4 };
-/**
- * As many columns as the room there is takes, up to a view's worth. In a room, two and then four, never three, so a
- * view's worth of four sits as two rows of two, or one of four, never three and one left over.
- */
-const COLUMNS: Record<PaneLook, string> = {
-  select: '[--per:1] @min-[440px]:[--per:2] @min-[680px]:[--per:3]',
-  view: '[--per:1] @min-[440px]:[--per:2] @min-[680px]:[--per:3] @min-[920px]:[--per:4]',
-  room: '[--per:1] @min-[440px]:[--per:2] @min-[920px]:[--per:4]',
-};
-
-/**
- * A selected work, on a tile of its own: its picture over its name, what it
- * is, and a line about it, with an arrow in the corner when it's pointed at.
- * On a phone, a row: a small picture beside its name and what it is. Each
- * nests its picture's corners in its own: its radius is the picture's and the
- * room between.
- */
-/**
- * The corners of a picture set on the glass as a card of its own — a selected work's, About's portrait, the way to the
- * museum: 18px, smoothed 100% (12px on a phone).
+ * The corners of a picture set on the glass as a card of its own — a phone's selected work, About's portrait, the way
+ * to the museum: 18px, smoothed 100% (12px on a phone).
  */
 const pictureCorner = (roomy: boolean) => (roomy ? 18 : 12);
 
-const SelectedWork: React.FC<{ p: Project; look: PaneLook }> = ({ p, look }) => {
-  const roomy = useRoomy();
-  // The picture's corners, and the tile's: the picture's and the room round it.
-  const picture = pictureCorner(roomy);
-  const tile = picture + (roomy ? 10 : 8);
+/**
+ * A selected work on a phone: a row, its small picture beside its name and what it is, lifted onto the off-white as
+ * it's tapped. It nests its picture's corners in its own: its radius is the picture's and the room between.
+ */
+const SelectedWork: React.FC<{ p: Project }> = ({ p }) => {
+  const picture = pictureCorner(false);
+  const tile = picture + 8;
   const tap = useTapLift();
   return (
-    <a href={p.path} {...tap} className={`group relative flex items-center gap-4 p-2 focus-visible:outline-none roomy:block roomy:p-2.5 ${HELD}`}>
-      {/* Lifted, pointed at or tapped: the site's off-white, in a squircle as the glass is — with a faint edge and a
-          shadow on the thickened glass of an expanded view, drawn round the squircle itself. */}
+    <a href={p.path} {...tap} className={`group relative flex items-center gap-4 p-2 focus-visible:outline-none ${HELD}`}>
+      {/* Lifted, pointed at or tapped: the site's off-white, in a squircle as the glass is. */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[lifted]:opacity-100 group-data-[lifted]:duration-0 ${
-          look === 'view' ? '[filter:drop-shadow(0_0_0.75px_rgba(51,51,51,0.3))_drop-shadow(0_10px_16px_rgba(0,0,0,0.1))]' : ''
-        }`}
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[lifted]:opacity-100 group-data-[lifted]:duration-0"
       >
         <Squircle radius={tile} smoothing={1} className="h-full w-full bg-background/80" />
       </span>
@@ -352,28 +338,302 @@ const SelectedWork: React.FC<{ p: Project; look: PaneLook }> = ({ p, look }) => 
           radius={picture}
           smoothing={1}
           shadow="0 10px 24px -14px rgba(0,0,0,0.35)"
-          wrapperClassName="relative aspect-[16/10] w-[38%] max-w-[180px] shrink-0 roomy:w-auto roomy:max-w-none"
+          wrapperClassName="relative aspect-[16/10] w-[38%] max-w-[180px] shrink-0"
           className="h-full w-full bg-charcoal/5"
         >
           <PaneImage src={p.imageUrl} grow="group-hover:scale-[1.03]" />
         </Squircle>
       )}
-      <div className="relative min-w-0 roomy:px-1.5 roomy:pb-7 roomy:pt-4">
-        <h3 className={`text-[17px] leading-[1.15] roomy:text-[clamp(19px,1.65vw,22px)] roomy:leading-[1.1] ${HEADING}`}>{p.title}</h3>
+      <div className="relative min-w-0">
+        <h3 className={`text-[17px] leading-[1.15] ${HEADING}`}>{p.title}</h3>
         <p className={`mt-1.5 ${META}`}>{p.category}</p>
-        <p className={`mt-2.5 hidden roomy:block ${BODY}`}>{p.description}</p>
       </div>
-      <CardArrow className="absolute bottom-3.5 right-3.5 hidden roomy:block" />
     </a>
   );
 };
 
 /**
- * The selected works, and then the un-selected, a section of their own: a
- * row each, what and when beside its name and a line about it. On a phone,
- * the un-selected are a card each: its name, and its line cut to two.
+ * A selected work in a room: its picture, and under it its name and line, and what it is in a line of small capitals.
+ * No card round it: the picture is the thing. Pointed at, focused or tapped, all of it grows a little, as one piece;
+ * and where its picture has a phone in it with a recording of the work (`live`), that phone's screen plays it, in
+ * place, from the screen the picture shows.
+ * - **The picture** is in a frame of its own shape (16:9), its corners `WORK_CORNER`, smoothed, its own colour
+ *   (`field`) while it loads. It's drawn larger than the frame, so what's pictured (`art`) fills it but for a margin:
+ *   `ART_MARGIN` of the frame's height above and below, or of its width at the sides where what's pictured is wide.
+ * - **The words:** the name on a line of its own, in the headings' face at the size of an un-selected work's, with
+ *   the site's green arrow at its right; the line about it under it, two lines at most, cut with an ellipsis past
+ *   that; and its `facts`, each a tag (`FACT`).
+ * - **The recording** fades in over the phone's screen once it's playing, and out as the pointer leaves, back to its
+ *   start, so the next time it starts where the picture is. Where there's a pointer it's loaded once the room's
+ *   settled, so it starts as soon as it's pointed at. On a touch screen, where nothing points, it plays while the
+ *   picture's in view. Never with reduced motion, nor where the browser won't play it (iOS in Low Power Mode): the
+ *   picture stays as it is.
+ * Anywhere on it, the pointer is the iPad's disc (`data-media`, `MediaCursor.tsx`), as over a picture.
  */
-/** Work's tiles and rows, and the posts, as they come in: each a beat after the last. */
+const WORK_CORNER = 24;
+/** The room the frame keeps round what's pictured, as shares of its height and width: 24px of a 484 by 272 frame. */
+const ART_MARGIN = { y: 24 / 272, x: 24 / 484 };
+/** A phone's screen's corners, as shares of the screen's width and height. */
+const SCREEN_CORNER = '14% / 6.5%';
+/** Pointed at, focused or tapped: all of it grows, on the room's names' ease, and the picture's shadow deepens. */
+const WORK_EASE = 'duration-[600ms] ease-[cubic-bezier(0.2,0.9,0.25,1)]';
+const WORK_ON = 'group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[lifted]:opacity-100';
+const WORK_GROW =
+  'motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03] motion-safe:group-data-[lifted]:scale-[1.03]';
+/**
+ * One of its facts, a tag: the small capitals in a box with its corners just softened. A step darker than the glass by
+ * day, charcoal at 7% (0.042 in OKLCH lightness from the paper), and the same step lighter by night, cream at 5.7% on
+ * the slate. Its words keep over 5:1 on it, either way.
+ */
+const FACT = 'rounded-[5px] bg-charcoal/[0.07] px-2 py-[3px] leading-[1.5] text-charcoal/75 dark:bg-charcoal/[0.057]';
+
+/**
+ * A fact's words in small capitals, but for a name that's spelt with a small letter first and a capital after it
+ * (iOS, iPadOS, macOS): that one keeps its own spelling, so iOS never reads IOS.
+ */
+const FactWords: React.FC<{ text: string }> = ({ text }) => (
+  <>
+    {text.split(/(\s+)/).map((word, i) =>
+      /^[a-z]+[A-Z]/.test(word) ? (
+        <span key={i} className="normal-case">
+          {word}
+        </span>
+      ) : (
+        word
+      ),
+    )}
+  </>
+);
+
+/** Where a picture's drawn in its frame, as shares of the frame, so what's pictured fills it but for the margin. */
+const fitArt = (art: [number, number, number, number] = [0, 0, 1, 1]) => {
+  const [left, top, right, foot] = art;
+  const k = Math.max(1, Math.min((1 - 2 * ART_MARGIN.y) / (foot - top), (1 - 2 * ART_MARGIN.x) / (right - left)));
+  // Centred on what's pictured, but never so far that the frame shows past the picture's edge.
+  const x = Math.min(0, Math.max(1 - k, 0.5 - (k * (left + right)) / 2));
+  const y = Math.min(0, Math.max(1 - k, 0.5 - (k * (top + foot)) / 2));
+  return { k, x, y };
+};
+const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
+
+/** A work's recording, over the phone's screen in its picture: shown once it's playing, while `on`. */
+const LiveScreen: React.FC<{ src: string; on: boolean; style: React.CSSProperties }> = ({ src, on, style }) => {
+  const video = useRef<HTMLVideoElement>(null);
+  const settled = usePaneSettled();
+  const touch = useTouch();
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (on) {
+      v.play().catch(() => {});
+      return;
+    }
+    v.pause();
+    setPlaying(false);
+    // Back to its start once it's faded, so the next time it starts on the picture's screen.
+    const back = window.setTimeout(() => {
+      if (v.paused) v.currentTime = 0;
+    }, 600);
+    return () => window.clearTimeout(back);
+  }, [on]);
+  return (
+    <video
+      ref={video}
+      src={src}
+      muted
+      loop
+      playsInline
+      disablePictureInPicture
+      preload={settled && !touch ? 'auto' : 'none'}
+      onPlaying={() => setPlaying(true)}
+      aria-hidden="true"
+      className={`absolute object-cover transition-opacity duration-500 ${playing && on ? 'opacity-100' : 'opacity-0'}`}
+      style={{ ...style, borderRadius: SCREEN_CORNER }}
+    />
+  );
+};
+
+/**
+ * Whether a work's recordings play: while it's pointed at or focused, where there's a pointer; on a touch screen,
+ * where nothing points, while its picture's in view (`live`: it has one to play). Never with reduced motion. Its
+ * handlers go on the work's link.
+ */
+const useWorkPlays = (frame: React.RefObject<HTMLElement | null>, live: boolean) => {
+  const still = !!useReducedMotion();
+  const touch = useTouch();
+  const [pointed, setPointed] = useState(false);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!touch || !live || !el) return;
+    const io = new IntersectionObserver((entries) => setInView(entries[entries.length - 1].intersectionRatio >= 0.6), {
+      threshold: [0, 0.6, 1],
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [frame, touch, live]);
+  return {
+    on: !still && (touch ? inView : pointed),
+    handlers: {
+      onPointerEnter: (e: React.PointerEvent) => e.pointerType !== 'touch' && setPointed(true),
+      onPointerLeave: () => setPointed(false),
+      onFocus: () => setPointed(true),
+      onBlur: () => setPointed(false),
+    },
+  };
+};
+
+/** A work's facts, a tag each (`FACT`); `small`, a step down, in a phone's small capitals at any size (10.5px). */
+const Facts: React.FC<{ facts: string[]; className?: string; small?: boolean }> = ({ facts, className = '', small = false }) => (
+  <ul className={`flex flex-wrap gap-1.5 ${className}`}>
+    {facts.map((f) => (
+      <li key={f} className={`${FACT} ${small ? 'font-sans text-[10.5px] uppercase tracking-[0.15em]' : DETAIL}`}>
+        <FactWords text={f} />
+      </li>
+    ))}
+  </ul>
+);
+
+const SelectedCard: React.FC<{ p: Project }> = ({ p }) => {
+  const tap = useTapLift();
+  const frame = useRef<HTMLDivElement>(null);
+  const { k, x, y } = useMemo(() => fitArt(p.art), [p.art]);
+  const { on, handlers } = useWorkPlays(frame, !!p.live);
+
+  return (
+    <a href={p.path} {...tap} data-media="" {...handlers} className={`group relative block focus-visible:outline-none ${HELD}`}>
+      <div className={`relative transition-[scale] ${WORK_EASE} ${WORK_GROW}`}>
+        <div ref={frame} className="relative aspect-[16/9]">
+          {/* Focused: a ring round the picture, clear of it. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-[5px] border-2 border-charcoal opacity-0 group-focus-visible:opacity-100"
+            style={{ borderRadius: WORK_CORNER + 5 }}
+          />
+          {/* The deeper shadow it has as it's pointed at, fading in under it: opacity alone. */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 opacity-0 shadow-[0_2px_4px_rgba(0,0,0,0.08),0_30px_50px_-28px_rgba(0,0,0,0.5)] transition-opacity dark:shadow-[0_2px_4px_rgba(0,0,0,0.3),0_30px_50px_-28px_rgba(0,0,0,0.8)] ${WORK_EASE} ${WORK_ON}`}
+            style={{ borderRadius: WORK_CORNER }}
+          />
+          <Squircle
+            radius={WORK_CORNER}
+            smoothing={1}
+            shadow="0 1px 2px rgba(0,0,0,0.06), 0 20px 36px -26px rgba(0,0,0,0.4)"
+            wrapperClassName="relative h-full"
+            className="relative h-full w-full"
+            style={{ backgroundColor: p.field }}
+          >
+            {p.imageUrl && (
+              <div className="absolute" style={{ left: pct(x), top: pct(y), width: pct(k), height: pct(k) }}>
+                <PaneImage src={p.imageUrl} grow="" />
+              </div>
+            )}
+            {p.live && (
+              <LiveScreen
+                src={p.live.src}
+                on={on}
+                style={{
+                  left: pct(x + k * p.live.screen[0]),
+                  top: pct(y + k * p.live.screen[1]),
+                  width: pct(k * p.live.screen[2]),
+                  height: pct(k * p.live.screen[3]),
+                }}
+              />
+            )}
+          </Squircle>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <h3 className={`text-[clamp(21px,2vw,27px)] leading-[1.15] ${HEADING}`}>{p.title}</h3>
+          <CardArrow size={22} className="shrink-0" />
+        </div>
+        <p className="mt-1.5 line-clamp-2 font-sans text-[15px] leading-[1.45] text-charcoal/75">{p.description}</p>
+        {p.facts && <Facts facts={p.facts} className="mt-3" />}
+      </div>
+    </a>
+  );
+};
+
+/**
+ * An un-selected work in a room: a step down from a selected one, the same card smaller, three to a row (two where
+ * the room is narrow), so it reads as coming second. Its own colour (`preview.field`, a colour or a gradient), and on
+ * it the work in its own shape, as it was made: a phone's screens, each a still that plays its recording in place
+ * (`preview.phones`), or a Mac's window (`preview.window`). Under it, its name with the green arrow beside it, its
+ * line cut to two, and its facts as tags, a step down too (`Facts` small). Pointed at, focused or tapped it grows as a
+ * selected work does, its shadow deepens, and its phones play together, on the same terms (`useWorkPlays`).
+ */
+const PREVIEW_CORNER = 18;
+/** A phone's screen, as the recordings are: 828 by 1798. */
+const PHONE_SHAPE = 'aspect-[828/1798]';
+/** A Mac's window, as its picture's cut: 1440 by 1024. */
+const WINDOW_SHAPE = 'aspect-[1440/1024]';
+
+const UnselectedCard: React.FC<{ p: Project }> = ({ p }) => {
+  const tap = useTapLift();
+  const frame = useRef<HTMLDivElement>(null);
+  const pv = p.preview;
+  const { on, handlers } = useWorkPlays(frame, !!pv?.phones?.some((ph) => ph.loop));
+
+  return (
+    <a href={p.path} {...tap} data-media="" {...handlers} className={`group relative block focus-visible:outline-none ${HELD}`}>
+      <div className={`relative transition-[scale] ${WORK_EASE} ${WORK_GROW}`}>
+        <div ref={frame} className="relative aspect-[16/9]">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-[5px] border-2 border-charcoal opacity-0 group-focus-visible:opacity-100"
+            style={{ borderRadius: PREVIEW_CORNER + 5 }}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 opacity-0 shadow-[0_2px_4px_rgba(0,0,0,0.08),0_24px_40px_-24px_rgba(0,0,0,0.5)] transition-opacity dark:shadow-[0_2px_4px_rgba(0,0,0,0.3),0_24px_40px_-24px_rgba(0,0,0,0.8)] ${WORK_EASE} ${WORK_ON}`}
+            style={{ borderRadius: PREVIEW_CORNER }}
+          />
+          <Squircle
+            radius={PREVIEW_CORNER}
+            smoothing={1}
+            shadow="0 1px 2px rgba(0,0,0,0.06), 0 16px 30px -22px rgba(0,0,0,0.4)"
+            wrapperClassName="relative h-full"
+            className="relative flex h-full w-full items-center justify-center gap-[5%]"
+            style={{ background: pv?.field ?? p.field }}
+          >
+            {pv?.phones?.map((ph) => (
+              <div
+                key={ph.still}
+                className={`relative h-[82%] ${PHONE_SHAPE} overflow-hidden bg-[#111] shadow-[0_0_0_2px_#1d1d1f,0_10px_20px_-10px_rgba(0,0,0,0.45)]`}
+                style={{ borderRadius: SCREEN_CORNER }}
+              >
+                <PaneImage src={ph.still} alt={ph.alt} grow="" />
+                {ph.loop && <LiveScreen src={ph.loop} on={on} style={{ left: 0, top: 0, width: '100%', height: '100%' }} />}
+              </div>
+            ))}
+            {pv?.window && (
+              <div
+                className={`relative h-[82%] ${WINDOW_SHAPE} overflow-hidden rounded-[6px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.2),0_10px_22px_-10px_rgba(0,0,0,0.35)]`}
+              >
+                <PaneImage src={pv.window.src} alt={pv.window.alt} grow="" />
+              </div>
+            )}
+          </Squircle>
+        </div>
+        <div className="mt-3.5 flex items-center gap-2">
+          <h3 className={`text-[clamp(17px,1.3vw,19px)] leading-[1.2] ${HEADING}`}>{p.title}</h3>
+          <CardArrow size={18} className="shrink-0" />
+        </div>
+        <p className="mt-1 line-clamp-2 font-sans text-[14px] leading-[1.45] text-charcoal/75">{p.description}</p>
+        {p.facts && <Facts facts={p.facts} className="mt-2.5" small />}
+      </div>
+    </a>
+  );
+};
+
+/**
+ * The selected works, and then the un-selected, a section of their own. In a
+ * room, a step down from the selected: smaller cards, three to a row
+ * (`UnselectedCard`). Elsewhere a row each, its name, its line and its facts;
+ * on a phone, a card each: its name, and its line cut to two.
+ */
+/** Work's cards and rows, and the posts, as they come in: each a beat after the last. */
 const LIST_IN = { stagger: 50, rise: 12 };
 
 export const WorkSection: React.FC = () => {
@@ -384,64 +644,88 @@ export const WorkSection: React.FC = () => {
   const rowsRef = useRef<HTMLUListElement>(null);
   const tilesIn = useRevealed(tiles, still);
   const rowsIn = useRevealed(rowsRef, still, 0.05);
+  const cards = useRef<HTMLDivElement>(null);
+  const cardsIn = useRevealed(cards, still, 0.05);
   const selected = PROJECTS.filter((p) => p.isSelected);
   const more = PROJECTS.filter((p) => !p.isSelected && !p.isRedirect);
   const archive = PROJECTS.find((p) => p.isRedirect);
-  const across = selected.length > PER_VIEW[look];
+  const room = look === 'room';
 
   return (
-    <div className="flex flex-col gap-10 roomy:gap-14">
-      {/* The tiles' own room hangs past the column, so their pictures line up with everything else. */}
-      <div ref={tiles} data-pane-part="selected" className="@container -mx-2 roomy:-mx-2.5">
-        <div
-          className={`grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))] roomy:gap-x-3 roomy:gap-y-4 ${COLUMNS[look]} ${
-            across
-              ? 'roomy:flex roomy:snap-x roomy:snap-mandatory roomy:overflow-x-auto roomy:[scrollbar-width:none] roomy:[&::-webkit-scrollbar]:hidden'
-              : 'roomy:[grid-template-columns:repeat(var(--per),minmax(0,1fr))]'
-          }`}
-        >
-          {selected.map((p, i) => (
-            <div
-              key={p.path}
-              className={across ? 'roomy:shrink-0 roomy:snap-start roomy:[flex-basis:calc((100cqw_-_var(--per)*12px)/(var(--per)_+_0.12))]' : undefined}
-              style={cascade(i, tilesIn, LIST_IN, still)}
-            >
-              <SelectedWork p={p} look={look} />
-            </div>
-          ))}
+    <div className="flex flex-col gap-10 roomy:gap-20">
+      {room ? (
+        // Two up, wherever there's room for two: each its picture and its words, their edges in line with the list's
+        // name and the rows under it.
+        <div ref={tiles} data-pane-part="selected" className="@container mt-2.5">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-10 @min-[560px]:grid-cols-2">
+            {selected.map((p, i) => (
+              <div key={p.path} style={cascade(i, tilesIn, LIST_IN, still)}>
+                <SelectedCard p={p} />
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        // A phone's rows: their own room hangs past the column, so their pictures line up with everything else.
+        <div ref={tiles} data-pane-part="selected" className="-mx-2">
+          <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))]">
+            {selected.map((p, i) => (
+              <div key={p.path} style={cascade(i, tilesIn, LIST_IN, still)}>
+                <SelectedWork p={p} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {more.length > 0 && (
         <section aria-labelledby="unselected-works" data-pane-part="unselected">
-          <h2 id="unselected-works" className={PANE_TITLE}>
-            {archive?.title ?? 'Un-Selected Works'}
-          </h2>
-          {archive && <p className={`mt-4 ${BODY}`}>{archive.description}</p>}
-          <ul ref={rowsRef} className="mt-5 flex flex-col gap-2 roomy:mt-6 roomy:block">
-            {more.map((p, i) => (
-              <li key={p.path} className="roomy:border-b roomy:border-charcoal/10 roomy:last:border-b-0" style={cascade(i, rowsIn, LIST_IN, still)}>
-                <a
-                  href={p.path}
-                  {...tap}
-                  className={`group relative isolate flex items-center gap-3 rounded-[20px] p-4 focus-visible:outline-none roomy:-mx-4 roomy:gap-6 roomy:py-6 ${lift(look)} ${HELD}`}
-                >
-                  <CardFill />
-                  <div className="hidden w-[26%] shrink-0 roomy:block">
-                    <span className={`block ${META}`}>{p.date}</span>
-                    <span className={`mt-1 block ${DETAIL} text-moss`}>{p.category}</span>
+          {/* Its heading, and its line beside it where there's room, the line's last baseline on the heading's; where
+              there isn't, under it, across the list's whole width. */}
+          <div className="flex flex-wrap gap-x-10 gap-y-4 [align-items:last_baseline]">
+            <h2 id="unselected-works" className={`flex-none ${PANE_TITLE}`}>
+              {archive?.title ?? 'Un-Selected Works'}
+            </h2>
+            {archive && <p className={`min-w-0 flex-[1_1_440px] ${BODY}`}>{archive.description}</p>}
+          </div>
+          {room ? (
+            // A step down from the selected works: the same cards, smaller, three to a row (two where it's narrow).
+            <div ref={cards} className="@container mt-6">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-8 @min-[720px]:grid-cols-3">
+                {more.map((p, i) => (
+                  <div key={p.path} style={cascade(i, cardsIn, LIST_IN, still)}>
+                    <UnselectedCard p={p} />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className={`text-[18px] leading-[1.2] transition-transform duration-300 group-hover:translate-x-1 roomy:text-[clamp(21px,2vw,27px)] roomy:leading-snug ${HEADING}`}>
-                      {p.title}
-                    </h3>
-                    <p className={`mt-1 line-clamp-2 max-w-[68ch] roomy:mt-3 roomy:line-clamp-none ${LINE}`}>{p.description}</p>
-                  </div>
-                  <CardArrow size={24} className="hidden roomy:block" />
-                </a>
-              </li>
-            ))}
-          </ul>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ul ref={rowsRef} className="mt-5 flex flex-col gap-2 roomy:mt-6 roomy:block">
+              {more.map((p, i) => (
+                <li key={p.path} className="roomy:border-b roomy:border-charcoal/10 roomy:last:border-b-0" style={cascade(i, rowsIn, LIST_IN, still)}>
+                  <a
+                    href={p.path}
+                    {...tap}
+                    className={`group relative isolate flex items-center gap-3 rounded-[20px] p-4 focus-visible:outline-none roomy:-mx-4 roomy:gap-6 roomy:py-6 ${lift(look)} ${HELD}`}
+                  >
+                    <CardFill />
+                    <div className="min-w-0 flex-1">
+                      <h3 className={`text-[18px] leading-[1.2] transition-transform duration-300 group-hover:translate-x-1 roomy:text-[clamp(21px,2vw,27px)] roomy:leading-snug ${HEADING}`}>
+                        {p.title}
+                      </h3>
+                      <p className={`mt-1 line-clamp-2 max-w-[68ch] roomy:mt-3 roomy:line-clamp-none ${LINE}`}>{p.description}</p>
+                      {p.facts && (
+                        <div className="hidden roomy:block">
+                          <Facts facts={p.facts} className="mt-3" />
+                        </div>
+                      )}
+                    </div>
+                    <CardArrow size={24} className="hidden roomy:block" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>
@@ -1127,52 +1411,6 @@ export const AboutSection: React.FC = () => {
           <PhotoGrid />
         </div>
       </section>
-    </div>
-  );
-};
-
-/* ─── Contact ──────────────────────────────────────────────────── */
-
-const CONTACTS = [
-  { label: 'Email me', href: SOCIAL_LINKS.email, Icon: Mail },
-  { label: 'LinkedIn', href: SOCIAL_LINKS.linkedin, Icon: Linkedin },
-  { label: 'GitHub', href: SOCIAL_LINKS.github, Icon: Github },
-  { label: 'Instagram', href: SOCIAL_LINKS.instagram, Icon: Instagram },
-  { label: 'Twitter', href: SOCIAL_LINKS.twitter, Icon: Twitter },
-];
-
-/**
- * Who made the site, and where, at the foot of the pane on a phone. In a room it's the maker's mark at the column's
- * foot instead, beside the controls (SectionRoom.tsx).
- */
-export const ContactSection: React.FC = () => {
-  const root = useRef<HTMLDivElement>(null);
-  const room = usePaneRoom(root);
-  return (
-    // On a room's wide glass, kept to a column of its own, the width a list of links wants.
-    <div ref={root} className="flex flex-col roomy:max-w-[620px]" style={room !== null ? { minHeight: room } : undefined}>
-      <p className={`room-title text-[22px] leading-snug roomy:text-[clamp(24px,2.2vw,32px)] roomy:leading-tight ${HEADING}`}>Feel free to reach out!</p>
-      <p className={`mt-2 ${BODY}`}>I'm always open to collaboration and new opportunities.</p>
-      <ul className="mt-7 divide-y divide-charcoal/10 border-y border-charcoal/10">
-        {CONTACTS.map(({ label, href, Icon }) => (
-          <li key={label}>
-            <a
-              href={href}
-              target={href.startsWith('mailto:') ? undefined : '_blank'}
-              rel="noopener noreferrer"
-              className="group flex items-center gap-3 py-4 font-sans text-[16px] text-charcoal transition-colors hover:text-moss focus-visible:text-moss focus-visible:outline-none"
-            >
-              <Icon size={19} strokeWidth={1.6} className="text-charcoal/60 transition-colors group-hover:text-moss" />
-              {label}
-              <CardArrow size={18} className="ml-auto" />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-10 font-sans text-[13px] text-charcoal/75 roomy:hidden">
-        <p>Designed by Aditya</p>
-        <p>California {new Date().getFullYear()}</p>
-      </div>
     </div>
   );
 };

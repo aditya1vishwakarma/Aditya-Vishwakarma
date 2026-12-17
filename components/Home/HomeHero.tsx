@@ -4,7 +4,7 @@ import * as ReactRouterDOM from 'react-router-dom';
 import type { MapleHandle } from '../Maple/MapleScene';
 import { seasonOf, type Season } from '../Maple/mapleConfig';
 import LoadGuard from '../UI/LoadGuard';
-import Navbar, { navBottom, navGap, navPlace } from '../Layout/Navbar';
+import Navbar, { navBottom, navGap, navPlace, type NavItem } from '../Layout/Navbar';
 import SectionStack from './SectionStack';
 import { useSafeArea, type Insets } from './safeArea';
 import { MOBILE_MAX, isCompact } from '../../constants';
@@ -18,7 +18,6 @@ import MediaCursor from '../UI/MediaCursor';
 import { usePaintTheme, useTheme } from './theme';
 import {
   AboutSection,
-  ContactSection,
   PhotoPiece,
   WRITING_CAPTION,
   WorkSection,
@@ -28,6 +27,7 @@ import {
   prefetchWork,
 } from './sections';
 import { SECTION_PATHS, prefetchPieces, routeFor, type SectionId } from './routes';
+import { CONTACT_LINKS } from './contact';
 import './home.css';
 
 const { useLocation, useNavigate } = ReactRouterDOM as any;
@@ -96,15 +96,15 @@ const EDGES = {
 };
 
 /**
- * Each section: its name in the nav, and its list's name and a line about it. In a room, About and Contact go
- * without the list's name (`roomTitle`): the column's lit name says where the reader is, and their first lines are
- * their own.
+ * Each section: its name in the nav, and its list's name and a line about it. In a room, About goes without the
+ * list's name (`roomTitle`): the column's lit name says where the reader is, and its first lines are its own.
  *
  * Photos isn't a section of its own any more: its photos are About's, under their heading, and its address
- * (`/photos`) opens About on them (`AboutSection`).
+ * (`/photos`) opens About on them (`AboutSection`). Nor is Contact: its name is in the nav with the sections', but it
+ * unfolds into its links where it stands (`NAV_ITEMS`, contact.ts).
  */
 const SECTIONS: {
-  id: Exclude<SectionId, 'photos'>;
+  id: Exclude<SectionId, 'photos' | 'contact'>;
   label: string;
   title: string;
   roomTitle: boolean;
@@ -114,10 +114,10 @@ const SECTIONS: {
   { id: 'about', label: 'About', title: 'About', roomTitle: false, Content: AboutSection },
   { id: 'work', label: 'Work', title: 'Selected Works', roomTitle: true, Content: WorkSection },
   { id: 'writing', label: 'Blog', title: 'Writing', roomTitle: true, caption: WRITING_CAPTION, Content: WritingSection },
-  { id: 'contact', label: 'Contact', title: 'Contact', roomTitle: false, Content: ContactSection },
 ];
 
-const NAV_ITEMS = SECTIONS.map(({ id, label }) => ({ id, label }));
+/** The nav's names: the sections', and last Contact's, which unfolds into its links rather than opening a section. */
+const NAV_ITEMS: NavItem[] = [...SECTIONS.map(({ id, label }) => ({ id, label })), { id: 'contact', label: 'Contact', links: CONTACT_LINKS }];
 
 /** A tap, on a touch screen: lifted this soon, and moved no further than this, or it's a drag or a press held. */
 const TAP = { ms: 500, slop: 12 };
@@ -158,12 +158,12 @@ const SCENE_UP_MS = 1000;
 const CONTROLS_LATEST_MS = 4000;
 
 /**
- * The name's face, in: Clash Grotesk (and Switzer, the title's, should it come back), asked for outright.
- * `document.fonts.ready` alone settles before the page has asked for them, so the type would come in in Helvetica
- * and change. A face that fails settles it all the same.
+ * The name's face, in: Switzer, the headings' face (and Clash Grotesk, the text's, for what comes with it), asked
+ * for outright. `document.fonts.ready` alone settles before the page has asked for them, so the type would come in in
+ * Helvetica and change. A face that fails settles it all the same.
  */
 const heroFonts = () =>
-  Promise.all([document.fonts?.load('500 1em "Clash Grotesk"'), document.fonts?.load('500 1em Switzer'), document.fonts?.ready]).then(
+  Promise.all([document.fonts?.load('400 1em Switzer'), document.fonts?.load('400 1em "Clash Grotesk"'), document.fonts?.ready]).then(
     () => undefined,
     () => undefined,
   );
@@ -699,6 +699,8 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
         key: section.id,
         title: section.roomTitle ? section.title : undefined,
         caption: section.caption,
+        // Work's two parts, by a rail at the glass's right: four cards fill the glass, so it's plain there's more.
+        parts: section.id === 'work' ? WORK_PARTS : undefined,
         node: <section.Content />,
       },
     [section],
@@ -817,8 +819,10 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
               margin={margin}
               compact={compact}
               stackWidth={stackWidth}
+              viewport={width}
+              season={season}
+              onSeason={setSeason}
               onGust={gust}
-              onSeason={swapSeason}
               // Back from a room, a beat after its column's names have faded from under where it stands.
               className={!controlsIn ? 'invisible' : paneSeen.current ? (compact ? '' : 'hero-controls-back') : 'hero-nav-in'}
             />
@@ -854,6 +858,7 @@ const HomeHero: React.FC<HomeHeroProps> = ({ season: opening, handle: given, ove
               compact={compact}
               viewport={`${width}x${height}`}
               onWidth={setStackWidth}
+              unfold={route.mode === 'home' && !!route.contact}
             />
           )}
         </>

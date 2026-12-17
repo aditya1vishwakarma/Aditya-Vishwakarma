@@ -6,6 +6,7 @@
 
 export type SectionId = 'about' | 'work' | 'writing' | 'photos' | 'contact';
 
+/** Each section's address. Contact's opens home, with its name unfolded into its links (components/Home/contact.ts). */
 export const SECTION_PATHS: Record<SectionId, string> = {
   about: '/about',
   work: '/works',

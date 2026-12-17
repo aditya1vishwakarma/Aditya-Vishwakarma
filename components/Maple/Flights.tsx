@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BREEZE, FLIGHT, WIND } from './mapleConfig';
-import { makeLooseLeafMaterial, makeStreakMaterial, type SceneUniforms } from './materials';
+import { landing, makeLooseLeafMaterial, makeStreakMaterial, type SceneUniforms } from './materials';
 import { EYE } from './shot';
 import { groundHeight, groundNormal } from './terrain';
 import type { Lobe, MapleModel } from './tree';
@@ -313,6 +313,9 @@ class LooseLeaf {
     this.spinAxis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
     this.material.uniforms.uTint.value = Math.random();
     this.material.uniforms.uSeed.value = Math.random();
+    // It hangs among the other leaves as one of them, until it lets go.
+    this.material.uniforms.uHolo.value = 0;
+    this.material.depthWrite = true;
   }
 
   fadeOut() {
@@ -400,6 +403,8 @@ class LooseLeaf {
           this.phase = 'rest';
           this.clock = 0;
           this.landedAt = wind.time;
+          // As it comes down, the grass and the flowers glitch.
+          landing(u, wind.time);
         }
         break;
       }
@@ -425,6 +430,13 @@ class LooseLeaf {
     this.mesh.scale.setScalar(THREE.MathUtils.lerp(FLIGHT.size, FLIGHT.flyingSize, grow) * this.size * scale);
     const m = this.material.uniforms;
     m.uFlutter.value += (flutter - m.uFlutter.value) * (1 - Math.exp(-dt * 4));
+    // Once it's let go, a hologram (DIGITAL.hologram), turning so over a moment; one marks no depth, so the ink
+    // passes it by.
+    const holo = this.phase === 'waiting' || this.phase === 'tug' ? 0 : 1;
+    m.uHolo.value += (holo - m.uHolo.value) * (1 - Math.exp(-dt * 5));
+    this.material.depthWrite = m.uHolo.value < 0.5;
+    // A hologram stands a little larger, so its light reads against the sky.
+    this.mesh.scale.multiplyScalar(1 + 0.2 * m.uHolo.value);
     m.uShadow.value = lobeShadow(this.pos, u.uLobes.value, u.uSun.value);
   }
 }

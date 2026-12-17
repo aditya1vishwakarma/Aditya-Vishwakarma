@@ -21,7 +21,7 @@ import {
 import { CLOUD_BOXES, buildClouds, driftedCentre, makePuffAtlas, skyPoint } from './clouds';
 import { buildTufts, makeTuftAtlas } from './grass';
 import { makeLeafAtlas } from './leafAtlas';
-import { buildDaisies, buildGrove, groveTops, makeDaisyAtlas, makeGroveAtlas } from './scenery';
+import { buildDaisies, buildGrove, buildWoodsLine, groveTops, makeDaisyAtlas, makeGroveAtlas } from './scenery';
 import { FAR_RIDGE, NEAR_RIDGE, buildGround, buildRidge, farRidgeHeight, groundHeight, nearRidgeHeight } from './terrain';
 import { EYE, FAN, LOOK, TARGET } from './shot';
 import { buildMaple, type MapleModel } from './tree';
@@ -29,6 +29,7 @@ import { ShootingStars } from './shootingStars';
 import { Gusts, sway } from './wind';
 import Flights from './Flights';
 import InkPass from './InkPass';
+import { landing } from './materials';
 
 /**
  * A maple on a knoll at noon — or, in dark mode, in the evening — idling in
@@ -44,6 +45,8 @@ import InkPass from './InkPass';
 export interface MapleHandle {
   /** Bring on a gust now. */
   gust: () => void;
+  /** The grass and the flowers glitch now, as when a leaf comes down (DIGITAL.glitch). */
+  glitch: () => void;
   /** Seconds until the next gust; 0 while one is blowing. */
   nextGust: () => number;
   /** Where the eye is, what it's turned on (while the camera is free) and how wide it sees, for framing a shot by hand. */
@@ -636,6 +639,8 @@ const MapleScene: React.FC<{
 
     const ground = buildGround();
     const grove = buildGrove();
+    // The woods beyond the lake, as the lake mirrors them.
+    const woodsLine = buildWoodsLine(grove);
     const nearRidge = buildRidge(NEAR_RIDGE, nearRidgeHeight);
     const farRidge = buildRidge(FAR_RIDGE, farRidgeHeight);
     const sky = makeSkyMaterial(uniforms);
@@ -648,6 +653,7 @@ const MapleScene: React.FC<{
       daisyAtlas,
       groveAtlas,
       puffAtlas,
+      woodsLine,
       cores,
       uniforms,
       drawn: { frames: 0 },
@@ -668,7 +674,7 @@ const MapleScene: React.FC<{
       material: {
         leaves: makeLeafMaterial(uniforms, atlas),
         wood: makeWoodMaterial(uniforms),
-        ground: makeGroundMaterial(uniforms, shadowCentre, reach + 0.5),
+        ground: makeGroundMaterial(uniforms, shadowCentre, reach + 0.5, woodsLine),
         tufts: makeTuftMaterial(uniforms, tuftAtlas, shadowCentre, reach + 0.5),
         daisies: makeDaisyMaterial(uniforms, daisyAtlas, shadowCentre, reach + 0.5),
         grove: makeGroveMaterial(uniforms, groveAtlas),
@@ -692,6 +698,7 @@ const MapleScene: React.FC<{
       world.daisyAtlas.dispose();
       world.groveAtlas.dispose();
       world.puffAtlas.dispose();
+      world.woodsLine.dispose();
       world.cores.geometry.dispose();
       world.cores.dispose();
       (world.cores.material as THREE.Material).dispose();
@@ -710,6 +717,7 @@ const MapleScene: React.FC<{
     const { wind } = world;
     handle.current = {
       gust: () => wind.trigger(),
+      glitch: () => landing(world.uniforms, world.uniforms.uTime.value),
       shootingStar: () => world.stars.launch(get().camera as THREE.PerspectiveCamera),
       nextGust: () => (wind.blowing ? 0 : Math.max(0, wind.nextAt - wind.time)),
       view: () => {
@@ -831,6 +839,12 @@ const MapleScene: React.FC<{
     const night = world.uniforms.uDusk.value;
     if (clouds.current) clouds.current.visible = night < 1 && world.material.clouds.uniforms.uThin.value < 1;
     world.stars.update(Math.min(dt, 1 / 10), camera as THREE.PerspectiveCamera, night === 1, !held.current && !world.motion.moving && !reducedMotion());
+  });
+
+  // The holograms flicker and glitch, and the grass glitches where they come down (DIGITAL): not with a pane open, nor
+  // for anyone who'd rather nothing moved that needn't.
+  useFrame(() => {
+    world.uniforms.uGlitchOn.value = !held.current && !reducedMotion() ? 1 : 0;
   });
 
   // What the wind carries — a leaf in flight, the lines of a gust or a breeze — is put away in a section's room, where

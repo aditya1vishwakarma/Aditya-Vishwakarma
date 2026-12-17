@@ -1,198 +1,96 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Leaf, Moon, Sun, Wind } from 'lucide-react';
-// Music is off for now, its switch below with it.
+import React from 'react';
+// Music is off for now, its switch with it: it would be a row of its own below the look, `aria-pressed`.
 // import { Volume2, VolumeX } from 'lucide-react';
-import { navHeight, navMenuWidth, navPlace } from '../Layout/Navbar';
-import { pillGlassStyle } from '../UI/glass';
 // import { toggleMuted, useMuted } from './music';
+import { navHeight, navMenuWidth, navPlace } from '../Layout/Navbar';
+import type { Season } from '../Maple/mapleConfig';
+import { COG_PAD, COG_ROW, CogPanel, SceneChoices } from './CogPanel';
 import { useSafeArea } from './safeArea';
-import { toggleTheme, useTheme } from './theme';
 import { useTouch } from './touch';
 
-const ROW = 'flex w-full items-center gap-3 rounded-full px-3 py-1.5 text-left';
-const ACT = `${ROW} italic transition-colors duration-300 hover:bg-wash/35 focus-visible:bg-wash/35 focus-visible:outline-none`;
+/** Open, as wide as a room's (`RoomControls`); on a touch screen, no wider than the room left beside the stack. */
+const WIDTH = 224;
 /**
- * On a touch screen, each is a row of its own on a white of its own, its whole
- * width the button: plainly something to tap, and 44px tall, the least a
- * finger wants. Its corners are the pane's 23px less the 6px round it.
+ * A touch screen's rows: 44px, the least a finger wants, and their words a little larger. Its gust is a line to read
+ * rather than a row, and only as tall as it needs.
  */
-const TAP =
-  'flex h-11 w-full items-center gap-2.5 rounded-[17px] bg-wash/40 px-3 text-left text-[14px] text-charcoal/80 dark:text-paper ' +
-  'transition-colors duration-300 active:bg-wash/70 focus-visible:bg-wash/60 focus-visible:outline-none';
-/** Open, wide enough for the longest of them. */
-const OPEN = { keys: 208, touch: 224 };
-
-/**
- * How it opens. With a pointer that hovers, on pointing at it or tabbing to
- * it; on a touch screen, on a tap, and it stays open until a tap elsewhere —
- * there's no hover to leave, and a tapped button there may or may not keep
- * the focus.
- */
-const OPENS = {
-  keys: {
-    pane: 'hover:w-[var(--open)] focus-within:w-[var(--open)]',
-    rows: 'group-hover:grid-rows-[1fr] group-focus-within:grid-rows-[1fr]',
-    list: 'group-hover:opacity-100 group-focus-within:opacity-100',
-  },
-  touch: {
-    pane: 'data-[open]:w-[var(--open)]',
-    rows: 'group-data-[open]:grid-rows-[1fr]',
-    list: 'group-data-[open]:opacity-100',
-  },
-};
+const TOUCH = { row: 44, text: 14, line: 30 };
 
 const Key: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[7px] border border-charcoal/15 bg-wash/45 text-[11px] font-medium not-italic text-charcoal/70 dark:text-paper">
-    {children}
-  </span>
-);
-
-/** In a key's place, and the music's: what the row does, drawn. */
-const Mark: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center text-charcoal/70 dark:text-paper" aria-hidden="true">
+  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[8px] border border-charcoal/15 bg-wash/45 text-[11px] font-medium text-charcoal/70 dark:text-paper">
     {children}
   </span>
 );
 
 /**
- * The page's controls, on the nav's glass in the one corner the page leaves
- * clear: level with the nav, on the same margins, as tall. Closed, it's just
- * wide enough to say "controls"; opened, it opens out and down to them, one
- * under another — a gust, the season, and the music. With a keyboard, the
- * gust and the season have keys, shown beside them; on a touch screen, a tap
- * on the tree sends the gust. The music has no key: it only plays when it's
- * turned on here.
+ * The page's controls at home: the cog a room has at its column's foot (`CogPanel`), here on the nav's glass in the one
+ * corner the page leaves clear — level with the nav, on the same margins, as tall. Pressed, it grows down and out from
+ * the top left to the season and the look, each a choice of two that shows where things stand, and under them the
+ * gust: with a keyboard, a button with its key, G; on a touch screen, a line to read, since there the gust is the
+ * tree's, a tap on it. The cog's own row is bare beside it, as a room's is.
  */
-const Controls: React.FC<{ margin: number; compact: boolean; stackWidth: number; onGust: () => void; onSeason: () => void; className?: string }> = ({
-  margin,
-  compact,
-  stackWidth,
-  onGust,
-  onSeason,
-  className = '',
-}) => {
+const Controls: React.FC<{
+  margin: number;
+  compact: boolean;
+  stackWidth: number;
+  /** The screen's width, for a touch screen's panel to stop short of the stack. */
+  viewport: number;
+  season: Season;
+  onSeason: (season: Season) => void;
+  onGust: () => void;
+  className?: string;
+}> = ({ margin, compact, stackWidth, viewport, season, onSeason, onGust, className = '' }) => {
   // const muted = useMuted();
   const touch = useTouch();
-  const dark = useTheme() === 'dark';
   const safe = useSafeArea();
   // The nav's distance in from the right, taken in from the left.
   const inset = navPlace(margin, compact).right;
   const top = navPlace(margin, compact, safe).top;
   const left = inset + safe.left;
-  const row = navHeight(compact);
-  const opens = touch ? OPENS.touch : OPENS.keys;
-  // On a touch screen, the open list stops short of the sections' stack at the top right (`SectionStack`), whose
+  const button = navHeight(compact);
+  const row = touch ? TOUCH.row : COG_ROW;
+  // On a touch screen, the open panel stops short of the sections' stack at the top right (`SectionStack`), whose
   // letters end on the margin, not the nav's inset. Until it's measured, short of where the menu button was.
   const nav = stackWidth ? margin - inset + stackWidth : navMenuWidth;
-  const open = touch ? `min(${OPEN.touch}px, calc(100vw - ${left + nav + 10 + inset + safe.right}px))` : `${OPEN.keys}px`;
-
-  // Closed, as wide as its word: measured, so the width has something to open from.
-  const label = useRef<HTMLButtonElement>(null);
-  const [closed, setClosed] = useState(90);
-  useLayoutEffect(() => {
-    const measure = () => label.current && setClosed(Math.ceil(label.current.offsetWidth));
-    measure();
-    document.fonts?.ready.then(measure);
-  }, []);
-
-  // On a touch screen, a tap opens it; a tap anywhere else, or Escape, closes it.
-  const root = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!shown) return;
-    const elsewhere = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setShown(false);
-    };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setShown(false);
-    window.addEventListener('pointerdown', elsewhere);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('pointerdown', elsewhere);
-      window.removeEventListener('keydown', key);
-    };
-  }, [shown]);
-  useEffect(() => {
-    if (!touch) setShown(false);
-  }, [touch]);
+  const width = touch ? Math.min(WIDTH, viewport - (left + nav + 10 + inset + safe.right)) : WIDTH;
+  // The rows start just below the cog's round, and the glass ends a pad below the last. A touch screen's last is a
+  // line to read, with no strip under it, so it needs less height than a row.
+  const rows = button + 2;
+  const gustRow = touch ? TOUCH.line : row;
+  const height = rows + 2 * row + gustRow + 3 * COG_PAD;
 
   return (
-    <div
-      ref={root}
-      role="group"
-      aria-label="Controls"
-      data-open={touch && shown ? '' : undefined}
-      className={`group fixed z-[60] w-[var(--closed)] overflow-hidden font-sans text-[13px] italic text-charcoal/55 dark:text-paper transition-[width] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${opens.pane} ${className}`}
-      style={{ ...pillGlassStyle, top, left, borderRadius: row / 2, '--closed': `${closed}px`, '--open': open } as React.CSSProperties}
+    <CogPanel
+      corner="top"
+      button={button}
+      icon={18}
+      width={width}
+      height={height}
+      className={`fixed z-[60] ${className}`}
+      style={{ top, left }}
     >
-      <button
-        ref={label}
-        type="button"
-        aria-expanded={touch ? shown : undefined}
-        onClick={() => touch && setShown((v) => !v)}
-        className="flex w-max items-center whitespace-nowrap px-[18px] italic focus-visible:outline-none"
-        style={{ height: row }}
-      >
-        Controls
-      </button>
-      {/* Opening: its height, from nothing to all of it, and the list fading up — the glass itself never fades. */}
-      <div className={`grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${opens.rows}`}>
-        <div className="min-h-0 overflow-hidden">
-          <ul className={`flex w-[var(--open)] flex-col px-1.5 opacity-0 transition-opacity duration-300 ${touch ? 'gap-1 pb-1.5' : 'gap-0.5 pb-2'} ${opens.list}`}>
-            {touch ? (
-              <>
-                {/* A line to read, not a button: on a touch screen the gust is the tree's. It lines up with the rows' words. */}
-                <li className="flex h-9 items-center gap-2.5 px-3 text-[14px] text-charcoal/65 dark:text-paper/70">
-                  <Mark>
-                    <Wind size={15} strokeWidth={1.75} />
-                  </Mark>
-                  Tap the tree for a breeze
-                </li>
-                <li>
-                  <button type="button" onClick={onSeason} className={TAP}>
-                    <Mark>
-                      <Leaf size={15} strokeWidth={1.75} />
-                    </Mark>
-                    Change Seasons
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={toggleTheme} className={TAP}>
-                    <Mark>{dark ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}</Mark>
-                    {dark ? 'Light Mode' : 'Dark Mode'}
-                  </button>
-                </li>
-              </>
-            ) : (
-              <>
-                <li>
-                  <button type="button" onClick={onGust} className={ACT}>
-                    <Key>G</Key> Gust of Wind
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={onSeason} className={ACT}>
-                    <Key>S</Key> Change Seasons
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={toggleTheme} className={ACT}>
-                    <Mark>{dark ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}</Mark>
-                    {dark ? 'Light Mode' : 'Dark Mode'}
-                  </button>
-                </li>
-              </>
-            )}
-            {/* Music is off for now.
-            <li>
-              <button type="button" onClick={toggleMuted} aria-pressed={!muted} className={ACT}>
-                <Mark>{muted ? <VolumeX size={15} strokeWidth={1.75} /> : <Volume2 size={15} strokeWidth={1.75} />}</Mark>
-                Music {muted ? 'muted' : 'on'}
-              </button>
-            </li> */}
-          </ul>
-        </div>
+      <div className="absolute flex flex-col" style={{ top: rows, left: COG_PAD, right: COG_PAD, gap: COG_PAD }}>
+        <SceneChoices id="home" season={season} onSeason={onSeason} row={touch ? TOUCH.row : undefined} text={touch ? TOUCH.text : undefined} />
+        {touch ? (
+          <p className="flex items-center justify-center text-center text-[13px] leading-tight text-charcoal/65 dark:text-paper/70" style={{ height: gustRow }}>
+            Tap the tree for a breeze
+          </p>
+        ) : (
+          // A strip as tall as a choice's, its words centred as theirs are, its key at its round end.
+          <button
+            type="button"
+            onClick={onGust}
+            className="relative flex items-center justify-center rounded-full bg-charcoal/[0.07] text-[12.5px] font-medium text-charcoal/70 transition-[color,background-color,transform] duration-200 hover:bg-charcoal/[0.11] hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-moss active:scale-[0.97] dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15 dark:hover:text-paper"
+            style={{ height: row }}
+          >
+            <span className="absolute left-[6px] top-1/2 -translate-y-1/2">
+              <Key>G</Key>
+            </span>
+            Blow the Breeze
+          </button>
+        )}
       </div>
-    </div>
+    </CogPanel>
   );
 };
 

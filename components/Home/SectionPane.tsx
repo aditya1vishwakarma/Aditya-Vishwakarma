@@ -36,7 +36,7 @@ const motion = motionComponent as any;
 export const PANE_TITLE_ID = 'section-pane-title';
 
 /** A list's name, at the pane's head — and a part of a list as distinct as a list of its own. */
-export const PANE_TITLE = 'font-heading text-[clamp(28px,2.7vw,40px)] font-medium leading-none tracking-[-0.01em] text-charcoal';
+export const PANE_TITLE = 'font-heading text-[clamp(28px,2.7vw,40px)] font-normal leading-none tracking-[-0.02em] text-charcoal';
 
 /** How long the glass takes to thicken, as something opens to read, and to thin again. */
 export const VEIL_MS = 900;
@@ -69,7 +69,7 @@ const CAPTION = 'font-sans text-[15.5px] leading-relaxed text-charcoal/80';
  * and the room kept between that and the rail.
  */
 const RAIL_RIGHT = `max(4px, calc((${PANE_PAD.sides} - 18px) / 2))`;
-const RAIL = { width: 22, lift: 16, liftCompact: 8, clear: 10 };
+export const RAIL = { width: 22, lift: 16, liftCompact: 8, clear: 10 };
 
 /**
  * The room a rail needs at the glass's right beyond the usual padding, for a
@@ -492,13 +492,16 @@ const offsetIn = (el: HTMLElement, scroller: HTMLElement) => {
 /**
  * A list's parts, by its scrollbar: a line for each, as long as the part is
  * tall, its name set along it, and the one in view darker. So it's plain from
- * the first that there's more below; and each is a way there.
+ * the first that there's more below; and each is a way there. A pane stands it
+ * in its right-hand padding, under its head; a room (`SectionRoom.tsx`) says
+ * where on its glass (`place`).
  */
-const PartsRail: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; parts: { id: string; label: string }[]; under: 'edge' | 'head' }> = ({
-  scroller,
-  parts,
-  under,
-}) => {
+export const PartsRail: React.FC<{
+  scroller: React.RefObject<HTMLDivElement | null>;
+  parts: { id: string; label: string }[];
+  under: 'edge' | 'head';
+  place?: React.CSSProperties;
+}> = ({ scroller, parts, under, place }) => {
   const [shape, setShape] = useState<{ sizes: number[]; at: number } | null>(null);
   const tops = useRef<number[]>([]);
 
@@ -543,7 +546,7 @@ const PartsRail: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pa
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.4, delay: 0.2 } }}
       className="absolute z-20 flex flex-col gap-2"
-      style={{ right: RAIL_RIGHT, top: `calc(${HEAD_TOP} + ${HEAD_ROW} + 28px)`, bottom: PANE_PAD.bottom }}
+      style={place ?? { right: RAIL_RIGHT, top: `calc(${HEAD_TOP} + ${HEAD_ROW} + 28px)`, bottom: PANE_PAD.bottom }}
     >
       {parts.map((p, i) => {
         const on = shape.at === i;
@@ -572,7 +575,7 @@ const PartsRail: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pa
 };
 
 /**
- * How tall a list's glass must be to hold it, for a pane that's only as tall as what's on it (Writing, Contact):
+ * How tall a list's glass must be to hold it, for a pane that's only as tall as what's on it (Writing):
  * the list laid out unseen, off the screen, at the width its glass will have, under the same head and inside the
  * same padding. Measured again as the fonts land and the window resizes, so the glass can take its height before
  * it sets off — the list is never laid out again on the glass to find it. Its pictures stay unloaded.

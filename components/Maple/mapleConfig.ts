@@ -12,7 +12,8 @@ export const TREE = {
   seed: 11,
   /** Where the trunk divides into its stems: low, so the crown sits close over a short trunk. */
   forkY: 1.7,
-  trunkRadius: 0.34,
+  /** The trunk at its foot, above the roots; its stems are in proportion. */
+  trunkRadius: 0.49,
   /** The crown as a whole: a full, rounded oval the leaf masses are set around. */
   crownCentre: [0.2, 5.25, 0] as const,
   crownRadii: [3.1, 4.2, 3.1] as const,
@@ -179,8 +180,16 @@ export const SCENE_COLOURS = {
     ['#D8CC9C', '#F7E5A4'],
   ],
   daisyEye: ['#D79A2E', '#F5C847'],
-  /** The river: its depths, its body, and the sky caught down its middle. */
-  water: ['#4C93CC', '#69ADE2', '#BDE1F6'],
+  /**
+   * The lake, as a game paints water: a deep blue in its middle, a brighter blue through its body, turquoise
+   * shallows round the shore, a soft gleam where it meets the bank, and pale crests on the ripples.
+   */
+  water: { deep: '#1C5FD2', body: '#2B88EE', shallow: '#53C6F2', foam: '#F4FCFF', crest: '#A6E5FF' },
+  /**
+   * The face of its bank, the earth between the grass and the water, which is land, and keeps its colour by night as
+   * the land does.
+   */
+  bank: '#7D6C53',
   /** Ink for the outlines: a warm near-black, never pure. */
   ink: '#2D2932',
   streak: '#FFFEF8',
@@ -196,7 +205,7 @@ export const SCENE_COLOURS = {
  * lit now by the moon rather than the afternoon sun: no gold in it, dimmed
  * and cooled a touch (`moonlight`), and a pale sheen on the side of the maple
  * that faces the moon. The night reaches the land only where it would: the
- * river mirrors the sky, and the distance fades into the blue. The sky is
+ * lake turns the night's blues, and the distance fades into the blue. The sky is
  * clear: the clouds dissolve as the night comes on, and now and then a star
  * falls (`shootingStars`).
  */
@@ -246,12 +255,74 @@ export const EVENING = {
    * sees.
    */
   moon: { az: -150, el: 24, sheen: '#CFD5EC' },
-  /** The river, mirroring the night: its depths, its body, and the lighter sky along the hills caught down its middle. */
-  water: ['#131F35', '#21334F', '#3F5A79'],
+  /** The lake by night: the same parts as by day, in the night's deep blues, its foam and crests dimmed. */
+  water: { deep: '#0B193C', body: '#12295C', shallow: '#1D4677', foam: '#8EA6CA', crest: '#3B5F95' },
   /** The air over the far plain: the night's blue, as the sky is along the hills. */
   haze: '#3A4F68',
   /** Seconds the light takes to turn, either way. */
   turn: 2.6,
+};
+
+/* ─── The lake ───────────────────────────────────────────────── */
+
+/**
+ * The lake between the knoll and the far hill, painted as a game paints water (`SCENE_COLOURS.water`): small
+ * wavelets the wind raises, each a short pale stroke that rises, stretches and fades as it drifts left to right, and
+ * now and then a sparkle of sun on them, a four-pointed star with a white heart and long arms that run through the
+ * colours of a rainbow as it turns.
+ */
+export const LAKE = {
+  /** How fast the ripples drift with the wind, in metres a second. */
+  drift: 0.9,
+  /**
+   * The wavelets: the water taken in cells `across` m wide, in rows stacked out toward the far shore, `rows` of them
+   * to each time the distance grows by e (so rows narrow with distance, as the lake does: about 6px tall at the near
+   * shore). Each cell has this `chance` of a wavelet every `every` seconds, more where the wind's ruffling the water
+   * and twice as many in a gust.
+   */
+  wavelets: { across: 3.2, rows: 18, chance: 0.5, every: 2.8 },
+  /**
+   * The sparkles, by day: the lake taken in patches `cell` radians of the view across (about 32 px on a laptop),
+   * each with this chance of a sparkle every `every` seconds — three times as likely in a gust — each one lasting
+   * `flash` seconds, and `size` px from its heart to the tip of an arm at its brightest.
+   */
+  sparkles: { cell: 0.025, chance: 0.4, every: 2.2, flash: 0.55, size: 11 },
+};
+
+
+/* ─── Digital ────────────────────────────────────────────────── */
+
+/**
+ * The scene as a digital escape, after Porter Robinson's Nurture: nature, painted and alive, in a world that lets slip
+ * it's a render, but never the maple itself, which stays as drawn.
+ *
+ * - **The leaves the wind takes are holograms** (`hologram`): as one lets go of the crown it turns a little
+ *   see-through, its own orange or green running half into a cool light through a rainbow's colours as it turns,
+ *   brightest at its edges, drawn in fine scanlines that crawl up it, flickering; and now and then (`glitch` of its
+ *   `beats` a second) slices of it slip sideways and its colours split. It lies in the grass a hologram still.
+ * - **As one comes down, the grass and the flowers glitch** (`glitch`): over the next `length` s, a `share` of the
+ *   tufts and daisies everywhere, the far hill's too, each at its own moment and for about `each` s, changing `beats`
+ *   times a second. Glitched, one jumps aside, stretched or squashed; its picture is torn into slices that slip
+ *   sideways, a slice smeared into streaks or gone; it goes to blocks, its colours swapped and crushed slice by slice,
+ *   in dimmed scanlines, with a magenta and a cyan copy (`split`) either side; and it loses its ink. The last
+ *   `landings` landings at once.
+ * - **The clouds are holograms too** (`cloud`), but nearly solid and plain white: `solid` of the cloud showing and
+ *   the rest the sky through it, in their own white and grey-blue, light and shade kept, with no colours running
+ *   through them (a rainbow's sheen was too much to watch). Faint scanlines; and half as often as the leaves, bands
+ *   slipping (`glitch` of the beats) and a flicker (`flicker`). A cloud's layers flicker and slip together, so it
+ *   reads as one.
+ * - **A fringe of colour** toward the frame's edges, red and blue drawn a little apart as a screen's glass splits
+ *   light: `fringe` px at the corners, none in the middle.
+ *
+ * None of it flickers or glitches with a pane open or with reduced motion.
+ */
+export const DIGITAL = {
+  hologram: { colour: '#8EF4FF', beats: 12, glitch: 0.14 },
+  cloud: { solid: 0.8, glitch: 0.07, flicker: 0.02 },
+  glitch: { share: 0.18, length: 1.6, each: 0.45, beats: 12 },
+  landings: 4,
+  split: ['#FF4FD8', '#45EFFF'] as const,
+  fringe: 1.4,
 };
 
 /* ─── Camera ─────────────────────────────────────────────────── */

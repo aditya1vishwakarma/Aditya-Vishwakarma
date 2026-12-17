@@ -19,10 +19,10 @@
 /* On the margin, and clear of a phone's notch when it's turned to that side. */
 .hero-name {
   left: calc(var(--hero-m) + env(safe-area-inset-left, 0px));
-  /* The headings' face, Clash Grotesk, set as a piece's title is: medium, in capitals, tracked in a touch (in
-     HomeHero.tsx), led close. */
+  /* The headings' face, Switzer, set as a piece's title is: regular, in capitals, tracked in a touch (in
+     HomeHero.tsx), led close. Regular rather than medium, so the name is drawn over the meadow, not stood on it. */
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: 400;
   /*
    * A tenth of the screen's width, and never more than a quarter of its height, so a screen held sideways keeps its sky.
    * --fit sets it smaller where it wouldn't fit beside the title (HomeHero.tsx).
@@ -148,13 +148,10 @@
   gap: clamp(8px, 1.6vmin, 16px);
 }
 
-.hero-stack-link {
-  --stack-pad: 0.65em;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding-inline: var(--stack-pad);
-  pointer-events: auto;
+/* The stack's type: its words', and Contact's links and their names, which are set in ems of it. */
+.hero-stack-link,
+.hero-contact,
+.hero-contact-name {
   font-family: var(--font-switzer);
   font-weight: 500;
   font-size: clamp(15px, 2.8vmin, 24px);
@@ -162,6 +159,15 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.hero-stack-link {
+  --stack-pad: 0.65em;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--stack-pad);
+  pointer-events: auto;
   outline: none;
 }
 
@@ -194,12 +200,13 @@
  * or tabbed to: the word grows, and its colour takes over from its ink. Not the open section's, which has its pill.
  */
 @media (hover: hover) {
-  .hero-stack-link:not([aria-current='true']):hover .hero-stack-word {
+  /* Not Contact's word (`aria-expanded`), which unfolds into its links instead. */
+  .hero-stack-link:not([aria-current='true']):not([aria-expanded]):hover .hero-stack-word {
     color: var(--stack-hover) !important;
     scale: 1.08;
   }
 
-  .hero-stack-link:not([aria-current='true']):hover .hero-stack-ink[data-on='true'] {
+  .hero-stack-link:not([aria-current='true']):not([aria-expanded]):hover .hero-stack-ink[data-on='true'] {
     backdrop-filter: var(--ink) opacity(0);
     -webkit-backdrop-filter: var(--ink) opacity(0);
   }
@@ -250,14 +257,106 @@
   --ink: grayscale(1) brightness(0) contrast(1) invert(1) contrast(1) brightness(0.985);
 }
 
+/*
+ * Contact's links, unfolded in its word's place (`ContactRow` in SectionStack.tsx): icons on the word's line, the last
+ * one's drawing ending on the margin as the word's letters do. Each link's padding is its room to be pressed, 44px
+ * across at the least, hanging past the margin as a word's pill does. Folded, the row is there, unseen, and can't be
+ * pressed: the scene under it is the scene's.
+ */
+.hero-contact {
+  --contact-glyph: 1em;
+  --contact-pad: max(0.42em, calc((44px - var(--contact-glyph)) / 2));
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  /* Its own width back from the stack's right edge; past it by the last link's padding, and by the 2 of its 24 that an
+     icon's drawing keeps clear inside its box. */
+  translate: calc(100cqw - 100% + var(--contact-pad) + var(--contact-glyph) / 12) 0;
+  pointer-events: none;
+}
+
+.hero-contact[data-open='true'] {
+  pointer-events: auto;
+}
+
+.hero-contact-link {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--contact-pad);
+  outline: none;
+}
+
+/* An icon, inked as a word is (`InkGlyph`). Pointed at, it grows from its middle and takes the words' colour pointed at. */
+.hero-contact-glyph {
+  --stack-hover: #303030;
+  position: relative;
+  display: block;
+  width: var(--contact-glyph);
+  height: var(--contact-glyph);
+}
+
+.hero-contact-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:root[data-theme='dark'] .hero-contact-glyph {
+  --stack-hover: #f2cf6b;
+}
+
+@media (hover: hover) {
+  .hero-contact-link:hover .hero-contact-glyph {
+    color: var(--stack-hover) !important;
+    scale: 1.12;
+  }
+
+  .hero-contact-link:hover .hero-stack-ink[data-on='true'] {
+    backdrop-filter: var(--ink) opacity(0);
+    -webkit-backdrop-filter: var(--ink) opacity(0);
+  }
+}
+
+.hero-contact-link:focus-visible .hero-contact-glyph {
+  color: var(--stack-hover) !important;
+  scale: 1.12;
+}
+
+.hero-contact-link:focus-visible .hero-stack-ink[data-on='true'] {
+  backdrop-filter: var(--ink) opacity(0);
+  -webkit-backdrop-filter: var(--ink) opacity(0);
+}
+
+/* The name of the link pointed at, under the row: small capitals, their letters ending on the margin. */
+.hero-contact-name {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  font-size: max(11px, calc(0.5 * clamp(15px, 2.8vmin, 24px)));
+  line-height: 1.2;
+  translate: calc(100cqw - 100%) 0;
+  pointer-events: none;
+}
+
 @media (width < 740px) {
   /* A phone's rows are already as tall as a finger wants: only a little between them. */
   .hero-stack-list {
     gap: 2px;
   }
 
-  .hero-stack-link {
+  .hero-stack-link,
+  .hero-contact {
     font-size: clamp(13px, 4vmin, 17px);
+    letter-spacing: 0.18em;
+  }
+
+  .hero-contact {
+    --contact-glyph: 1.15em;
+  }
+
+  .hero-contact-name {
     letter-spacing: 0.18em;
   }
 
@@ -359,15 +458,25 @@
 .room {
   /* The column's sides: as a piece's column has them. */
   --room-x: clamp(20px, 2.2vw, 32px);
+  /* The page's margin on the glass, either side (`.room-flow`): a rail of a list's parts keeps to it (SectionRoom.tsx). */
+  --room-gutter: clamp(28px, 4vw, 64px);
   /*
-   * The column's tint over the scene, from its top, behind the names, to its foot, over the tree: thin, so the tree
-   * reads as itself and the names as type on it. Turn these up or down to try it thicker or clearer; the glass at
-   * the right keeps the pane's own frost.
+   * The column's tint over the scene, from its top, behind the names, to its foot, over the tree: by day a faint shade
+   * of the sky's own deep blue, whole down to the last name (`--room-names-foot`, SectionRoom.tsx), so the white names
+   * read on it at 3:1 and up, as large type needs, and gone 140px below, before the tree, so the land keeps its
+   * colours. Turn these up or down to try it thicker or clearer; the glass at the right keeps the pane's own frost.
    */
-  --room-col-tint-top: rgba(251, 250, 248, 0.42);
-  --room-col-tint-foot: rgba(251, 250, 248, 0.08);
-  /* The open name, catching the light: a white glint by day, the stack's gold by night. */
-  --room-shine: rgba(255, 255, 255, 0.95);
+  --room-col-tint-top: rgba(18, 52, 92, 0.24);
+  --room-col-tint-foot: rgba(18, 52, 92, 0);
+  --room-col-tint-hold: var(--room-names-foot, 30%);
+  --room-col-tint-end: calc(var(--room-names-foot, 30%) + 140px);
+  /*
+   * The names, white on the sky, as the stack's words are at home: the open one whole, the others a step back, and a
+   * soft shade under the letters to hold them off the sky. The same by night, on the dark.
+   */
+  --room-ink: #fbfaf8;
+  --room-ink-soft: rgba(251, 250, 248, 0.86);
+  --room-ink-shade: 0 1px 2px rgba(10, 36, 66, 0.16), 0 2px 18px rgba(10, 36, 66, 0.14);
   /* The glass's shadow, falling left onto the column under it: close and soft, then wide and faint. Its head and foot
      cast one too, off the screen as it rests, for a card shuffled in over the last to fall on it as it passes. */
   --room-sheet-shadow: -1px 0 3px rgba(0, 0, 0, 0.05), -8px 0 20px -6px rgba(0, 0, 0, 0.1), -28px 0 56px -18px rgba(0, 0, 0, 0.12),
@@ -377,7 +486,8 @@
 :root[data-theme='dark'] .room {
   --room-col-tint-top: rgba(38, 42, 49, 0.46);
   --room-col-tint-foot: rgba(38, 42, 49, 0.1);
-  --room-shine: #f2cf6b;
+  --room-col-tint-hold: 30%;
+  --room-col-tint-end: 70%;
   --room-sheet-shadow: -1px 0 3px rgba(0, 0, 0, 0.14), -8px 0 20px -6px rgba(0, 0, 0, 0.26), -28px 0 56px -18px rgba(0, 0, 0, 0.3),
     0 -18px 44px -18px rgba(0, 0, 0, 0.36), 0 18px 44px -18px rgba(0, 0, 0, 0.36);
 }
@@ -388,7 +498,12 @@
  */
 .room-col-tint {
   right: calc(-1 * var(--room-sheet-corner));
-  background: linear-gradient(to bottom, var(--room-col-tint-top) 0%, var(--room-col-tint-top) 30%, var(--room-col-tint-foot) 70%);
+  background: linear-gradient(
+    to bottom,
+    var(--room-col-tint-top) 0%,
+    var(--room-col-tint-top) var(--room-col-tint-hold),
+    var(--room-col-tint-foot) var(--room-col-tint-end)
+  );
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--room-sheet-corner)), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--room-sheet-corner)), transparent);
 }
@@ -419,13 +534,14 @@
 .room-name {
   display: block;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: 400;
   font-size: var(--room-name);
   line-height: 1.1;
   letter-spacing: -0.01em;
   text-align: left;
-  /* Large type off the tinted sky at 3:1 and up, as large text needs, and plainly a step from the open one's ink. */
-  color: color-mix(in srgb, var(--color-charcoal) 64%, transparent);
+  /* White a step back from the open one's: pointed at, it comes up whole. */
+  color: var(--room-ink-soft);
+  text-shadow: var(--room-ink-shade);
   transition: color 300ms ease;
   outline: none;
 }
@@ -436,11 +552,12 @@
 }
 
 @media (hover: hover) {
-  .room-name:not([aria-current]):hover {
-    color: color-mix(in srgb, var(--color-charcoal) 85%, transparent);
+  /* Not Contact's name (`aria-expanded`), which unfolds into its links instead. */
+  .room-name:not([aria-current]):not([aria-expanded]):hover {
+    color: var(--room-ink);
   }
 
-  .room-name:not([aria-current]):hover .room-name-word {
+  .room-name:not([aria-current]):not([aria-expanded]):hover .room-name-word {
     translate: 5px 0;
   }
 }
@@ -450,28 +567,154 @@
   outline-offset: 4px;
 }
 
-/* The open one, in ink: and as it's chosen, a glint runs across its letters, once. */
+/*
+ * Contact, in a phone's menu (`MenuContact` in components/Layout/Navbar.tsx): its name lifts away as the icons rise into
+ * the row one after another (`--i`); folding is the same the other way, the icons sinking from the last (`--j`) and the
+ * name coming back down into its place as the last of them goes. The same curve both ways; what goes fades quickly.
+ */
+.menu-contact-word {
+  transition:
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms,
+    opacity 320ms ease-out 120ms;
+}
+
+.menu-contact[data-open='true'] .menu-contact-word {
+  opacity: 0;
+  translate: 0 -10px;
+  transition:
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms ease-in;
+}
+
+.menu-contact-links {
+  pointer-events: none;
+}
+
+.menu-contact[data-open='true'] .menu-contact-links {
+  pointer-events: auto;
+}
+
+.menu-contact-glyph {
+  opacity: 0;
+  translate: 0 10px;
+  transition:
+    opacity 150ms ease-in calc(var(--j) * 40ms),
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--j) * 40ms);
+}
+
+.menu-contact[data-open='true'] .menu-contact-glyph {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 320ms ease-out calc(var(--i) * 40ms),
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 40ms);
+}
+
+/*
+ * Contact, in the column (`RoomContact` in SectionRoom.tsx): its name unfolds into its links in its place, white as the
+ * names are, with their shade, the first icon's drawing starting where the name's letters do; each link 44px across at
+ * the least. The name lifts and fades as the icons rise in one after another from the first (`--i`); folding is the
+ * same the other way, the icons sinking from the last (`--j`) and the name coming back down into its place as the last
+ * of them goes. The same curve both ways; what goes fades quickly. The names have no frost to keep, so they may fade.
+ */
+.room-contact {
+  position: relative;
+}
+
+.room-contact .room-name-word {
+  transition:
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms,
+    opacity 320ms ease-out 120ms;
+}
+
+.room-contact[data-open='true'] .room-name-word {
+  opacity: 0;
+  translate: 0 -0.3em;
+  transition:
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms ease-in;
+}
+
+.room-contact-links {
+  --contact-glyph: 0.56em;
+  --contact-pad: max(0.2em, calc((44px - var(--contact-glyph)) / 2));
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * (var(--contact-pad) + var(--contact-glyph) / 12));
+  display: flex;
+  font-size: var(--room-name);
+  pointer-events: none;
+}
+
+.room-contact[data-open='true'] .room-contact-links {
+  pointer-events: auto;
+}
+
+/* Each the row's height, so the icons stand level with the name's middle (not the names' own rows, `.room-names li`). */
+.room-contact-links > li {
+  display: flex;
+}
+
+.room-contact-link {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--contact-pad);
+  color: var(--room-ink-soft);
+  outline: none;
+  transition: color 300ms ease;
+}
+
+.room-contact-glyph {
+  display: block;
+  width: var(--contact-glyph);
+  height: var(--contact-glyph);
+  filter: drop-shadow(0 1px 2px rgba(10, 36, 66, 0.16)) drop-shadow(0 2px 18px rgba(10, 36, 66, 0.14));
+  opacity: 0;
+  translate: 0 0.3em;
+  transition:
+    opacity 150ms ease-in calc(var(--j) * 40ms),
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--j) * 40ms),
+    scale 460ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.room-contact[data-open='true'] .room-contact-glyph {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 320ms ease-out calc(var(--i) * 40ms),
+    translate 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 40ms),
+    scale 460ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (hover: hover) {
+  .room-contact-link:hover {
+    color: var(--room-ink);
+  }
+
+  .room-contact-link:hover .room-contact-glyph {
+    scale: 1.1;
+  }
+}
+
+.room-contact-link:focus-visible {
+  color: var(--room-ink);
+}
+
+.room-contact-link:focus-visible .room-contact-glyph {
+  outline: 2px solid var(--color-moss);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* The open one, white whole. */
 .room-name[aria-current] {
-  color: var(--color-charcoal);
+  color: var(--room-ink);
 }
 
 .room-name[aria-current] .room-name-word {
   /* Stepped in from the others, toward the dot at the column's edge; it steps back as another's chosen. */
   translate: calc(var(--room-name) * 0.28) 0;
-  color: transparent;
-  background-image: linear-gradient(
-    105deg,
-    var(--color-charcoal) 0%,
-    var(--color-charcoal) 42%,
-    var(--room-shine) 50%,
-    var(--color-charcoal) 58%,
-    var(--color-charcoal) 100%
-  );
-  background-size: 300% 100%;
-  background-position: 0% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: room-shine 1.3s cubic-bezier(0.45, 0, 0.25, 1) var(--room-shine-delay, 0.05s) both;
 }
 
 /* Half an x-height over the open name's baseline: where the dot at the column's edge stands level with. */
@@ -494,7 +737,8 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: var(--color-charcoal);
+  background: var(--room-ink);
+  box-shadow: 0 1px 2px rgba(10, 36, 66, 0.2);
   transition: opacity 0.3s ease-out;
 }
 
@@ -504,24 +748,15 @@
   transition: none;
 }
 
-/* The maker's mark, beside the controls: small capitals on the grass, two lines level with the button. Charcoal at
-   90%, for 4.5:1 and up over the knoll's lightest green. */
+/* The maker's mark, beside the controls: small capitals on the grass, two lines level with the button, in the names'
+   off-white (#FBFAF8, `--room-ink`). */
 .room-mark {
   font-family: var(--font-sans, inherit);
   font-size: 11.5px;
   line-height: 1.45;
   text-transform: uppercase;
   letter-spacing: 0.16em;
-  color: color-mix(in srgb, var(--color-charcoal) 90%, transparent);
-}
-
-@keyframes room-shine {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
+  color: var(--room-ink);
 }
 
 /*
@@ -570,10 +805,12 @@
 .name-flight-title {
   display: block;
   font-family: var(--font-heading);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.01em;
-  color: var(--color-charcoal);
+  /* The room's names' white, and their shade (.room), as it lands on one. */
+  color: #fbfaf8;
+  text-shadow: 0 1px 2px rgba(10, 36, 66, 0.16), 0 2px 18px rgba(10, 36, 66, 0.14);
   white-space: nowrap;
 }
 
@@ -649,7 +886,6 @@
 
 /* What's on the glass: at a width that reads, centred in what the column leaves. */
 .room-flow {
-  --room-gutter: clamp(28px, 4vw, 64px);
   width: min(100% - 2 * var(--room-gutter), 1080px);
   margin-inline: auto;
 }
@@ -660,9 +896,12 @@
 }
 
 /*
- * Over a picture, with a mouse or a trackpad, the pointer is an iPad's soft circle (MediaCursor.tsx), and the arrow
- * steps aside for it: hidden here, statically, so nothing's restyled as the pointer comes and goes. Mid-grey at half,
- * with a faint light rim and a soft shadow, so it reads on any picture; no frost, so it may fade and scale freely.
+ * Over a picture or a selected work's card, with a mouse or a trackpad, the pointer is an iPad's disc
+ * (MediaCursor.tsx), and the arrow steps aside for it: hidden here, statically, so nothing's restyled as the pointer
+ * comes and goes. The prototypes' own (`.ghost` in public/prototypes): a quiet translucent disc, no shadow, black at
+ * 35% to carry it over light pictures and a 1px white hairline at half over dark ones and by night. 36px, a touch
+ * under the prototypes' on a laptop (54px at the phone's 76%), as it rests on what it's over rather than stands for a
+ * finger. No frost, so it may fade and scale freely.
  */
 @media (hover: hover) and (pointer: fine) {
   .hero :is(img, video, [data-media]):not([data-no-media-cursor] *) {
@@ -675,12 +914,12 @@
   left: 0;
   top: 0;
   z-index: 100;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   border-radius: 50%;
-  background: rgba(118, 118, 122, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.38), 0 1px 6px rgba(0, 0, 0, 0.22);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
   opacity: 0;
   pointer-events: none;
   will-change: transform, opacity;
@@ -729,6 +968,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Contact's name and its links, in a room and a phone's menu: swapped, not moved. */
+  .room-contact .room-name-word,
+  .room-contact-glyph,
+  .room-contact[data-open='true'] .room-name-word,
+  .room-contact[data-open='true'] .room-contact-glyph,
+  .menu-contact-word,
+  .menu-contact-glyph,
+  .menu-contact[data-open='true'] .menu-contact-word,
+  .menu-contact[data-open='true'] .menu-contact-glyph {
+    translate: none;
+    transition: none;
+  }
+
   .hero[data-stage] .hero-reveal,
   .hero-nav-in,
   .hero-controls-back,
@@ -749,12 +1001,9 @@
     transition: none !important;
   }
 
-  /* The open name is simply in ink, and steps in at once. */
-  .room-name[aria-current] .room-name-word {
-    animation: none;
-  }
-
+  /* The open name steps in at once. */
   .room-name-word {
     transition: none;
   }
 }
+

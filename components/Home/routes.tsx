@@ -35,11 +35,12 @@ export const loadMuseum = () => import('../../pages/MoodBoardMuseumPage');
 
 /**
  * Start every piece's code loading, and the museum's, for the page to call when it's idle, and the pieces' face with
- * them (Switzer, upright and italic, and Clash Grotesk for their headings), so the first opened has it in hand. A failure here is put right on opening one.
+ * them (Switzer, upright and italic, for their headings and italics, and Clash Grotesk for their words), so the first
+ * opened has it in hand. A failure here is put right on opening one.
  */
 export const prefetchPieces = () => {
   for (const load of [...loaders, loadMuseum]) load().catch(() => {});
-  for (const face of ['1em Switzer', 'italic 1em Switzer', '500 1em "Clash Grotesk"']) document.fonts?.load(face).catch(() => {});
+  for (const face of ['1em Switzer', 'italic 1em Switzer', '400 1em "Clash Grotesk"']) document.fonts?.load(face).catch(() => {});
 };
 
 /** Every project and post, by its address, and the section whose list it's in. */
@@ -60,8 +61,9 @@ const PIECES_BY_LOWER = new Map(Object.entries(PIECES).map(([path, piece]) => [p
 
 
 export type PaneRoute =
-  | { mode: 'home' }
-  | { mode: 'select'; section: SectionId }
+  /** `contact`: Contact's address, which opens home with its word unfolded into its links (components/Home/contact.ts). */
+  | { mode: 'home'; contact?: boolean }
+  | { mode: 'select'; section: Exclude<SectionId, 'contact'> }
   | { mode: 'view'; section: SectionId; path: string; Page: ComponentType }
   | { mode: 'photo'; section: 'photos'; path: string; index: number };
 
@@ -71,7 +73,8 @@ export const routeFor = (pathname: string): PaneRoute | null => {
   if (path === '/') return { mode: 'home' };
   const lower = path.toLowerCase();
   for (const [section, at] of Object.entries(SECTION_PATHS) as [SectionId, string][]) {
-    if (lower === at) return { mode: 'select', section };
+    if (lower !== at) continue;
+    return section === 'contact' ? { mode: 'home', contact: true } : { mode: 'select', section };
   }
   const moved = MOVED[lower];
   const piece = PIECES_BY_LOWER.get(moved?.toLowerCase() ?? lower);

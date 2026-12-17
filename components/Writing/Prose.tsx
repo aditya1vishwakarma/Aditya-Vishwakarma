@@ -30,14 +30,14 @@ const bleedClass = (bleed?: Bleed): string => (bleed === 'full' ? 'bleed-full' :
 
 /** Body paragraph: Switzer light, 16–18px. A touch darker than it would be in regular, for its thinner strokes. */
 export const P: React.FC<ProseBaseProps> = ({ children, className = '' }) => (
-  <p className={`fluid-text-body font-light leading-[1.6] text-charcoal/85 mb-4 ${className}`}>
+  <p className={`fluid-text-body font-normal leading-[1.6] text-charcoal/85 mb-4 ${className}`}>
     {children}
   </p>
 );
 
 /** Opening/intro paragraph. Slightly larger and more prominent. */
 export const Lead: React.FC<ProseBaseProps> = ({ children, className = '' }) => (
-  <p className={`text-xl font-light leading-relaxed mb-6 text-charcoal/90 ${className}`}>
+  <p className={`text-xl font-normal leading-relaxed mb-6 text-charcoal/90 ${className}`}>
     {children}
   </p>
 );
@@ -54,12 +54,12 @@ export const Bold: React.FC<ProseBaseProps> = ({ children, className = '' }) => 
 /** Section heading: medium, as the title is, and close-set as large type is, a step down from it. */
 export const H2: React.FC<ProseBaseProps> = ({ children, className = '' }) => (
   // A section starts below anything set beside the text before it.
-  <h2 className={`clear-both font-heading font-medium text-[clamp(1.875rem,1.2vw+1.4rem,2.5rem)] leading-[1.1] tracking-[-0.01em] text-charcoal mt-10 mb-5 ${className}`}>{children}</h2>
+  <h2 className={`clear-both font-heading font-normal text-[clamp(1.875rem,1.2vw+1.4rem,2.5rem)] leading-[1.1] tracking-[-0.02em] text-charcoal mt-10 mb-5 ${className}`}>{children}</h2>
 );
 
 /** Sub-section heading. */
 export const H3: React.FC<ProseBaseProps> = ({ children, className = '' }) => (
-  <h3 className={`font-heading text-2xl font-medium tracking-[-0.01em] mb-4 mt-8 text-moss ${className}`}>{children}</h3>
+  <h3 className={`font-heading text-2xl font-normal tracking-[-0.01em] mb-4 mt-8 text-moss ${className}`}>{children}</h3>
 );
 
 // ─── Block Elements ──────────────────────────────────────────────
@@ -239,7 +239,7 @@ export const Related: React.FC<RelatedProps> = ({ to, image, ratio = 1, title, c
         className={`shrink-0 object-contain md:h-20 md:w-auto ${wide ? 'h-auto w-full' : 'h-16 w-auto'}`}
       />
       <span className="min-w-0 flex-1">
-        <span className="block font-heading text-[clamp(20px,1.5vw,25px)] font-medium leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 roomy:group-hover:text-background group-focus-visible:text-background">
+        <span className="block font-heading text-[clamp(20px,1.5vw,25px)] font-normal leading-[1.2] tracking-[-0.01em] text-charcoal transition-colors duration-300 roomy:group-hover:text-background group-focus-visible:text-background">
           {name}
         </span>
         <span className="mt-1 block text-[16px] font-normal leading-[1.4] text-charcoal/75 transition-colors duration-300 roomy:group-hover:text-background/75 group-focus-visible:text-background/75">
@@ -313,7 +313,7 @@ export const Expandable: React.FC<ExpandableProps> = ({ label, summary, closeLab
           className="pointer-events-none absolute -inset-x-3 inset-y-0 bg-background/80 opacity-0 transition-opacity duration-300 roomy:group-hover:opacity-100 group-focus-visible:opacity-100"
         />
         <span className="relative">
-          <span className="block font-heading text-[clamp(1.375rem,0.6vw+1.15rem,1.75rem)] font-medium leading-[1.15] tracking-[-0.01em] text-charcoal">
+          <span className="block font-heading text-[clamp(1.375rem,0.6vw+1.15rem,1.75rem)] font-normal leading-[1.15] tracking-[-0.01em] text-charcoal">
             {label}
           </span>
           {summary && <span className="mt-2 block text-[15px] leading-snug text-charcoal/75">{summary}</span>}
@@ -359,7 +359,7 @@ export const List: React.FC<ListProps> = ({ children, type = 'bullet', className
   const Tag = type === 'numbered' ? 'ol' : 'ul';
   const listStyle = type === 'numbered' ? 'list-decimal' : 'list-disc';
   return (
-    <Tag className={`${listStyle} list-outside pl-6 space-y-2 text-charcoal/85 fluid-text-body font-light leading-[1.6] mb-4 ${className}`}>
+    <Tag className={`${listStyle} list-outside pl-6 space-y-2 text-charcoal/85 fluid-text-body font-normal leading-[1.6] mb-4 ${className}`}>
       {children}
     </Tag>
   );

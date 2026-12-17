@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import type { LucideIcon } from 'lucide-react';
 import { NavCurrent, navHeight, navPlace, type NavItem } from '../Layout/Navbar';
 import Squircle from '../UI/Squircle';
 import { useSafeArea } from './safeArea';
+import { linkTarget, useUnfold, type ContactLink } from './contact';
 
 /**
  * The sections, as words stacked one under another, set as the hero's title
@@ -53,6 +55,14 @@ const GROW = { ms: 460, ease: 'cubic-bezier(0.2, 0.9, 0.25, 1)' };
 /** Up off the screen and back, as the phone's nav goes. */
 const AWAY_MS = 600;
 const AWAY_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/**
+ * Contact's word giving way to its links, and coming back (`ContactRow`): the word lifts and fades as the icons rise
+ * into its place, one after another out from the margin. Folding is the same, the other way: the icons sink and fade one
+ * after another, the last in the first out, and the word comes back down into its place as the last of them goes.
+ * Each moves on the same curve both ways; what goes fades quickly (`out`), what comes more slowly (`in`). `drift` is
+ * how far each moves, in ems of the stack's type; `backAfter`, how long into the fold the word starts back.
+ */
+const UNFOLD = { ms: 520, out: 150, in: 320, stagger: 40, backAfter: 120, drift: 0.3 };
 /** The corners of a word's pill, pointed at or open: a squircle, smoothed 100%, as the site's glass is. */
 const PILL_RADIUS = { wide: 11, compact: 12 };
 /** The words' colour where they can't be inked (no backdrop-filter), and the open section's, on the white pill. */
@@ -96,7 +106,17 @@ const INK_FINER = 1.1;
  * The browser does it every frame, as the clouds drift, on the GPU. The open
  * section's word sits on the white pill, plain ink, with no layer.
  */
-const StackWord: React.FC<{ id: string; label: string; ink: boolean; on: boolean; fade: Fade; shape: string }> = ({ id, label, ink, on, fade, shape }) => {
+const StackWord: React.FC<{
+  /** The section it stands for, for a room's name to fly from and back to. */
+  id?: string;
+  label: string;
+  ink: boolean;
+  on: boolean;
+  fade: Fade;
+  shape: string;
+  /** Lifted out of the way as it goes, for what unfolds in its place (Contact's links). */
+  lift?: boolean;
+}> = ({ id, label, ink, on, fade, shape, lift = false }) => {
   const word = useRef<HTMLSpanElement>(null);
   const [mask, setMask] = useState<{ url: string; bleed: number } | null>(null);
 
@@ -149,8 +169,13 @@ const StackWord: React.FC<{ id: string; label: string; ink: boolean; on: boolean
       style={{
         // Clear where it's inked; plain where it isn't, faded by its colour, as the ink is by its own.
         color: inked ? 'transparent' : on ? (ink ? PLAIN.white : PLAIN.ink) : 'transparent',
-        // Its colour comes and goes with the stack; its growth, pointed at, in its own time (home.css).
-        transition: fade === 'none' ? 'none' : [fading(['color'], fade), `scale ${GROW.ms}ms ${GROW.ease}`].filter(Boolean).join(', '),
+        translate: lift && fade !== 'none' ? `0 -${UNFOLD.drift}em` : undefined,
+        // Its colour comes and goes with the stack; its growth, pointed at, in its own time (home.css); and its lift, with
+        // its colour, so it's seen to move.
+        transition:
+          fade === 'none'
+            ? 'none'
+            : [fading(['color'], fade), `scale ${GROW.ms}ms ${GROW.ease}`, `translate ${UNFOLD.ms}ms ${IN_EASE} ${fade?.delay ?? 0}ms`].filter(Boolean).join(', '),
       }}
     >
       {label}
@@ -170,6 +195,148 @@ const StackWord: React.FC<{ id: string; label: string; ink: boolean; on: boolean
         />
       )}
     </span>
+  );
+};
+
+/**
+ * One of Contact's icons, inked by what's behind it as the words are: the icon itself is clear, and over it lies a
+ * layer cut to its strokes (a mask made of the icon's own drawing) that re-colours the scene behind it
+ * (`.hero-stack-ink`). Where the scene can't be inked, it's plain white.
+ */
+const InkGlyph: React.FC<{ Icon: LucideIcon; ink: boolean; on: boolean; fade: Fade; delay: number }> = ({ Icon, ink, on, fade, delay }) => {
+  const glyph = useRef<HTMLSpanElement>(null);
+  const [mask, setMask] = useState<string | null>(null);
+  // The mask: the icon as it's drawn, in black. A drawing, so it stays crisp at any size, grown under the pointer too.
+  useLayoutEffect(() => {
+    const svg = glyph.current?.querySelector('svg');
+    if (!svg || !ink) return;
+    const drawing = svg.outerHTML.replace(/currentColor/g, '#000');
+    setMask(`url("data:image/svg+xml,${encodeURIComponent(drawing)}")`);
+  }, [Icon, ink]);
+
+  const inked = ink && !!mask;
+  const timing = (property: string) => (fade === 'none' ? 'none' : fading([property], fade));
+  return (
+    <span
+      ref={glyph}
+      className="hero-contact-glyph"
+      style={{
+        color: inked || !on ? 'transparent' : PLAIN.white,
+        // Rising into place as it comes, and sinking back as it goes, in its turn.
+        translate: on || fade === 'none' ? '0 0' : `0 ${UNFOLD.drift}em`,
+        transition:
+          fade === 'none'
+            ? 'none'
+            : [timing('color'), `translate ${UNFOLD.ms}ms ${IN_EASE} ${delay}ms`, `scale ${GROW.ms}ms ${GROW.ease}`].filter(Boolean).join(', '),
+      }}
+    >
+      <Icon aria-hidden="true" strokeWidth={2} />
+      {inked && (
+        <span
+          aria-hidden="true"
+          className="hero-stack-ink"
+          data-on={on}
+          style={{
+            left: 0,
+            right: 0,
+            maskImage: mask,
+            WebkitMaskImage: mask,
+            transition: fading(['backdrop-filter', '-webkit-backdrop-filter'], fade),
+          }}
+        />
+      )}
+    </span>
+  );
+};
+
+/**
+ * Contact, in the stack: its word, which unfolds into its links in its place (`useUnfold`), right-aligned on the
+ * margin as the word is, the last icon's drawing ending where the word's letters do. They rise in one after another out
+ * from the margin, as if the row unfolded from it; folding, they go together and the word comes back down.
+ *
+ * The icon pointed at (or focused) grows and takes the words' colour pointed at, and its name comes up under the row,
+ * in small capitals on the margin, inked as the words are.
+ */
+const ContactRow: React.FC<{
+  item: NavItem & { links: ContactLink[] };
+  /** Shown: the stack's in, and its words with it. */
+  shown: boolean;
+  /** The stack's at rest: the word comes and goes as it unfolds, rather than with the stack. */
+  idle: boolean;
+  /** The address asked for it unfolded. */
+  asked: boolean;
+  ink: boolean;
+  still: boolean;
+  /** How the word comes and goes with the stack, when it's not at rest. */
+  fade: Fade;
+  row: number;
+  /** Where the word stands, and how it moves there: the stack's own for every word. */
+  place: { translate: string; transition: string | undefined };
+  shape: string;
+}> = ({ item, shown, idle, asked, ink, still, fade, row, place, shape }) => {
+  const { open, root, word, row: rowEvents, name } = useUnfold({ asked, live: shown });
+  // The link pointed at or focused, whose name shows under the row; and the last one, to fade out under.
+  const [named, setNamed] = useState<number | null>(null);
+  const lastNamed = useRef(0);
+  if (named !== null) lastNamed.current = named;
+  useEffect(() => {
+    if (!open) setNamed(null);
+  }, [open]);
+  const links = item.links;
+
+  const wordFade: Fade = still ? 'none' : !idle ? fade : open ? { ms: UNFOLD.out, ease: 'ease-in', delay: 0 } : { ms: UNFOLD.in, ease: 'ease-out', delay: UNFOLD.backAfter };
+  /** An icon's turn: unfolding, out from the one nearest the margin; folding, the other way, the last in the first out. */
+  const turn = (i: number) => (open ? links.length - 1 - i : i) * UNFOLD.stagger;
+  const glyphFade = (i: number): Fade =>
+    still ? 'none' : open ? { ms: UNFOLD.in, ease: 'ease-out', delay: turn(i) } : { ms: UNFOLD.out, ease: 'ease-in', delay: turn(i) };
+
+  return (
+    <li ref={root as React.RefObject<HTMLLIElement>} className="relative" {...rowEvents}>
+      <button
+        ref={word}
+        type="button"
+        {...name}
+        aria-controls="stack-contact"
+        className="hero-stack-link"
+        style={{ minHeight: row, translate: place.translate, transition: place.transition }}
+      >
+        <StackWord label={item.label} ink={ink} on={shown && !open} fade={wordFade} shape={shape} lift={open} />
+      </button>
+      <ul
+        id="stack-contact"
+        aria-label={item.label}
+        inert={!open}
+        data-open={open}
+        className="hero-contact"
+        style={{ minHeight: row }}
+        onPointerLeave={() => setNamed(null)}
+      >
+        {links.map(({ label, href, Icon }, i) => (
+          <li key={label} className="flex self-stretch">
+            <a
+              href={href}
+              {...linkTarget(href)}
+              aria-label={label}
+              className="hero-contact-link"
+              onPointerEnter={(e) => e.pointerType !== 'touch' && setNamed(i)}
+              onFocus={() => setNamed(i)}
+              onBlur={() => setNamed(null)}
+            >
+              <InkGlyph Icon={Icon} ink={ink} on={open} fade={glyphFade(i)} delay={turn(i)} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <span aria-hidden="true" className="hero-contact-name">
+        <StackWord
+          label={links[lastNamed.current].label}
+          ink={ink}
+          on={open && named !== null}
+          fade={still ? 'none' : { ms: HOVER_MS, ease: 'ease', delay: 0 }}
+          shape={shape}
+        />
+      </span>
+    </li>
   );
 };
 
@@ -204,9 +371,11 @@ interface Props {
   viewport: string;
   /** How wide the stack is, its widest word and the pill round it, less the pill's room past the margin. */
   onWidth?: (width: number) => void;
+  /** Contact unfolded into its links, once the stack's in: its address asked for it. */
+  unfold?: boolean;
 }
 
-const SectionStack: React.FC<Props> = ({ items, active, onSelect, onIntent, home, away, gone = false, hide = null, arrived, margin, compact, viewport, onWidth }) => {
+const SectionStack: React.FC<Props> = ({ items, active, onSelect, onIntent, home, away, gone = false, hide = null, arrived, margin, compact, viewport, onWidth, unfold = false }) => {
   const list = useRef<HTMLUListElement>(null);
   const safe = useSafeArea();
   const still = useReducedMotion();
@@ -352,6 +521,23 @@ const SectionStack: React.FC<Props> = ({ items, active, onSelect, onIntent, home
           const flown = item.id === hide;
           const flownLast = item.id === lastFlown.current;
           const fade = flown || flownLast ? 'none' : fadeFor(i);
+          // Contact: not a section, but a word that unfolds into its links.
+          if (item.links)
+            return (
+              <ContactRow
+                key={item.id}
+                item={item as NavItem & { links: ContactLink[] }}
+                shown={shown && !away}
+                idle={phase === 'shown' && settled && !gone && !away}
+                asked={unfold}
+                ink={inkable}
+                still={!!still}
+                fade={fade}
+                row={row}
+                place={{ translate: `calc(${base} + ${from}px) 0`, transition: slideFor(i) }}
+                shape={`${viewport}:${compact}:${fonts}`}
+              />
+            );
           return (
             <li key={item.id}>
               <button

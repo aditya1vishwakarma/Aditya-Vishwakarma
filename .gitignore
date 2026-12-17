@@ -25,3 +25,6 @@ dist-ssr
 
 # Generated gallery thumbnails (devtools/make-previews.mjs), uploaded to R2 by hand
 devtools/previews-out
+
+# Selected works' pictures and loops for review (constants.ts points at them until they're on R2), uploaded to R2 by hand
+public/work-cards

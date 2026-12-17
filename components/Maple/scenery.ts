@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { EYE, inView, LOOK } from './shot';
-import { groundHeight, groundNormal } from './terrain';
+import { FAR_RIDGE, NEAR_RIDGE, RING_CENTRE, farRidgeHeight, groundHeight, groundNormal, nearRidgeHeight } from './terrain';
 import { mulberry32 } from './tree';
 
 /**
  * The rest of the landscape: daisies drifting over the far hill, a line of
- * trees across the plain beyond, and a river winding through it. All drawn
- * once onto small canvases and set out as cards, like the leaves and the
- * grass; the river is painted by the ground itself.
+ * trees across the plain beyond, and a lake before them. All drawn once onto
+ * small canvases and set out as cards, like the leaves and the grass; the lake
+ * is painted by the ground itself.
  *
  * The atlases are data, not colour — the shaders paint them:
  *
@@ -264,7 +264,7 @@ export function makeGroveAtlas(): THREE.CanvasTexture {
 }
 
 /**
- * Woods across the far plain, behind the river: trees close-set so their
+ * Woods across the far plain, behind the lake: trees close-set so their
  * crowns run together, with a break here and there. Thinner on the left,
  * behind the maple, so it stands clear; fuller on the right, and a grove
  * gathered over the top of the far hill.
@@ -276,10 +276,13 @@ export function buildGrove(): THREE.InstancedBufferGeometry {
   const plant = (at: THREE.Vector2, height: number, onHill = false) => {
     if (!inView(at.x, at.y)) return;
     const y = groundHeight(at.x, at.y);
-    // Out on the plain, never up a slope — save for the hill grove — and never in the river.
-    if ((!onHill && y > -2.6) || inRiver(at.x, at.y, 3)) return;
+    // Out on the plain, never up a slope — save for the hill grove.
+    if (!onHill && y > -2.6) return;
+    const look = [height, Math.floor(rand() * GROVE_ATLAS.tiles), rand(), 0.85 + 0.45 * rand()];
+    // Never in the lake, frayed shore and all; drawn for all the same, so leaving one out changes none of the rest.
+    if (inLake(at.x, at.y, 7)) return;
     base.push(at.x, y - 0.1, at.y);
-    tree.push(height, Math.floor(rand() * GROVE_ATLAS.tiles), rand(), 0.85 + 0.45 * rand());
+    tree.push(...look);
   };
 
   for (let deg = -42; deg < 40; deg += 0.45 + rand() * 0.55) {
@@ -289,7 +292,7 @@ export function buildGrove(): THREE.InstancedBufferGeometry {
     const distance = 186 + 9 * Math.sin(deg * 0.11 + 0.6) + (rand() - 0.5) * 12;
     plant(fromEye(deg, distance), (deg > 8 ? 5.5 : 4.8) + rand() * rand() * 5);
   }
-  // A copse to the left, standing back behind the river.
+  // A copse to the left, standing back.
   for (let i = 0; i < 4; i++) plant(fromEye(-31 + rand() * 7, 170 + rand() * 10), 4.5 + rand() * 2.5);
   // The far hill's grove: over its top and down its far side, crowns showing above the crest.
   const hill = new THREE.Vector2(22, -52);
@@ -318,49 +321,35 @@ export const groveTops = (grove: THREE.InstancedBufferGeometry) => {
   return tops;
 };
 
-/* ─── The river ────────────────────────────────────────────────── */
+/* ─── The lake ─────────────────────────────────────────────────── */
 
 /**
- * The river's course, as points out from the eye: across the view in front
- * of the far woods, well clear of both hills, in one long easy S — out by the
- * woods on the left, swung nearer behind the tree, so it passes under the
- * crown, and out again in the middle — and away behind the far hill on the
- * right.
+ * The lake's shore, as points out from the eye, round from its left end, behind the knoll, along the far shore —
+ * in and out a little, always short of the woods — to its far end out of sight behind the far hill, and back along
+ * the near shore, past a point that juts out into it and a cove or two. Drawn on the shot by hand and found on the
+ * ground from there. The ground frays it further as it paints it (`lakeAt`).
  */
-export const RIVER_COURSE = [
-  [-52, 158],
-  [-40, 150],
-  [-28, 134],
-  [-15, 96],
-  [-3, 108],
-  [8, 150],
-  [20, 140],
-  [32, 122],
-  [44, 128],
+export const LAKE_SHORE = [
+  [-19.5, 148], [-18.2, 162], [-15.5, 166], [-12.5, 160], [-10.5, 166], [-8.0, 170], [-5.5, 165], [-3.0, 172],
+  [0.0, 176], [3.0, 170], [6.0, 176], [9.5, 180], [13.0, 174], [17.0, 178], [21.0, 175], [25.0, 171], [29.0, 166],
+  [33.0, 160], [36.0, 150], [37.0, 138], [35.0, 128], [31.0, 124], [26.0, 121], [21.0, 117], [17.0, 110],
+  [13.5, 102], [11.0, 96], [8.5, 103], [6.0, 104], [3.5, 98], [1.0, 99], [-1.0, 88], [-3.0, 79], [-5.5, 76],
+  [-8.0, 77], [-10.5, 82], [-12.5, 90], [-15.0, 99], [-17.0, 112], [-18.8, 128],
 ].map(([deg, distance]) => fromEye(deg, distance));
 
-/** Half its width, in metres, at its two ends. */
-export const RIVER_WIDTH = [8, 8] as const;
+/** Whether p is inside the loop of points, by the even-odd rule. */
+const insideLoop = (loop: THREE.Vector2[], x: number, z: number) => {
+  let inside = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const a = loop[i];
+    const b = loop[j];
+    if (a.y > z !== b.y > z && x < a.x + ((z - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+  }
+  return inside;
+};
 
-/**
- * The course smoothed out into short straight runs; the box it lies in, and
- * the ring about the eye — between the nearest and farthest it comes — so the
- * ground needn't look for it anywhere else; and the highest the plain comes
- * along it: water paints no higher, so never up the slope of a hill.
- */
-export const RIVER = (() => {
-  const points = new THREE.SplineCurve(RIVER_COURSE).getSpacedPoints(27);
-  const margin = RIVER_WIDTH[0] + 2;
-  const box = new THREE.Box2().setFromPoints(points).expandByScalar(margin);
-  const away = points.map((q) => Math.hypot(q.x - EYE.x, q.y - EYE.z));
-  const ring = new THREE.Vector4(EYE.x, EYE.z, Math.min(...away) - margin, Math.max(...away) + margin);
-  const level = Math.max(...points.map((q) => groundHeight(q.x, q.y)));
-  return { points, box: new THREE.Vector4(box.min.x, box.min.y, box.max.x, box.max.y), ring, level };
-})();
-
-/** Whether ground at (x, z) is in the river or on its banks: for keeping grass and trees out of the water. */
-export const inRiver = (x: number, z: number, margin = 1) => {
-  const { points } = RIVER;
+/** How far (x, z) is from the nearest point of a line of points, and, of the first segment that near, which. */
+const nearest = (points: THREE.Vector2[], x: number, z: number) => {
   let best = Infinity;
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
@@ -369,5 +358,120 @@ export const inRiver = (x: number, z: number, margin = 1) => {
     const t = THREE.MathUtils.clamp(((x - a.x) * abx + (z - a.y) * abz) / (abx * abx + abz * abz), 0, 1);
     best = Math.min(best, Math.hypot(x - a.x - abx * t, z - a.y - abz * t));
   }
-  return best < RIVER_WIDTH[0] + margin;
+  return best;
 };
+
+/**
+ * The shore smoothed into a closed loop of short straight runs, the first point again at the end, and rounded off
+ * further, each point drawn toward its neighbours a few times over, so it bends and never turns a corner; the box it
+ * lies in; and the water's level, the highest the plain comes inside it, so water paints no higher.
+ */
+export const SHORE = (() => {
+  const curve = new THREE.CatmullRomCurve3(LAKE_SHORE.map((q) => new THREE.Vector3(q.x, 0, q.y)), true, 'centripetal');
+  let loop = curve.getSpacedPoints(96).slice(0, -1).map((q) => new THREE.Vector2(q.x, q.z));
+  for (let pass = 0; pass < 4; pass++)
+    loop = loop.map((q, i) =>
+      q.clone().multiplyScalar(0.5)
+        .addScaledVector(loop[(i + loop.length - 1) % loop.length], 0.25)
+        .addScaledVector(loop[(i + 1) % loop.length], 0.25),
+    );
+  const points = [...loop, loop[0].clone()];
+  // Room about it for the shore's fraying, and the bank beyond.
+  const box = new THREE.Box2().setFromPoints(points).expandByScalar(12);
+  let level = -Infinity;
+  for (let i = 0; i <= 40; i++)
+    for (let j = 0; j <= 40; j++) {
+      const x = THREE.MathUtils.lerp(box.min.x, box.max.x, i / 40);
+      const z = THREE.MathUtils.lerp(box.min.y, box.max.y, j / 40);
+      if (insideLoop(points, x, z)) level = Math.max(level, groundHeight(x, z));
+    }
+  return { points, box: new THREE.Vector4(box.min.x, box.min.y, box.max.x, box.max.y), level: level + 0.05 };
+})();
+
+/** Whether ground at (x, z) is in the lake or within `margin` metres of it: for keeping grass and trees out of it. */
+export const inLake = (x: number, z: number, margin = 1) =>
+  insideLoop(SHORE.points, x, z) || nearest(SHORE.points, x, z) < margin;
+
+/* ─── What the lake mirrors ────────────────────────────────────── */
+
+/**
+ * The land behind the lake, as the water sees it, bearing by bearing from the eye: `span` degrees either side of
+ * the shot's line, in `bins` steps. A strip of texture the lake reads the woods' reflection along its far shore from:
+ *
+ *   r  how high the woods' crowns stand, as a height in the world, (y + 8) / 24
+ *   g  how far off they are from the eye, (metres - 100) / 400
+ *   b  how high the ridges beyond stand, in degrees up from the lake's middle, / 8
+ *   a  how far the trees there turn with the season, as the grove's do
+ *
+ * Only what stands beyond the lake: the far woods and the copse. The far hill's grove stands in front of it.
+ */
+export const WOODS_LINE = { bins: 512, span: 64 };
+
+export function buildWoodsLine(grove: THREE.InstancedBufferGeometry): THREE.DataTexture {
+  const { bins, span } = WOODS_LINE;
+  const top = new Float32Array(bins).fill(-8);
+  const far = new Float32Array(bins).fill(300);
+  const turn = new Float32Array(bins);
+  const right = new THREE.Vector2(-LOOK.z, LOOK.x);
+  const look = new THREE.Vector2(LOOK.x, LOOK.z);
+  const binOf = (deg: number) => ((deg + span) / (2 * span)) * bins;
+
+  // Each tree's crown, a rounded dome over half its height, about four tenths of its card's width either side.
+  const base = grove.getAttribute('aBase');
+  const tree = grove.getAttribute('aTree');
+  for (let i = 0; i < base.count; i++) {
+    const rel = new THREE.Vector2(base.getX(i) - EYE.x, base.getZ(i) - EYE.z);
+    const distance = rel.length();
+    if (distance < 150) continue;
+    const height = tree.getX(i);
+    const half = 0.4 * height * tree.getW(i);
+    const deg = THREE.MathUtils.radToDeg(Math.atan2(rel.dot(right), rel.dot(look)));
+    const reach = THREE.MathUtils.radToDeg(Math.atan(half / distance));
+    for (let b = Math.max(0, Math.floor(binOf(deg - reach))); b <= Math.min(bins - 1, Math.ceil(binOf(deg + reach))); b++) {
+      const at = ((b + 0.5) / bins) * 2 * span - span;
+      const x = Math.tan(THREE.MathUtils.degToRad(at - deg)) * distance / half;
+      if (Math.abs(x) >= 1) continue;
+      const y = base.getY(i) + height * (0.5 + 0.38 * Math.sqrt(1 - x * x));
+      if (y > top[b]) {
+        top[b] = y;
+        far[b] = distance;
+        turn[b] = tree.getZ(i);
+      }
+    }
+  }
+
+  // The ridges, seen from the lake's middle, about 130 m out: the higher of the two along each bearing.
+  const ridgeAt = (radius: number, from: THREE.Vector2, dir: THREE.Vector2) => {
+    // Where the line out from the eye meets the ridge's ring.
+    const ox = from.x - RING_CENTRE.x;
+    const oz = from.y - RING_CENTRE.z;
+    const b = ox * dir.x + oz * dir.y;
+    const t = -b + Math.sqrt(Math.max(0, b * b - (ox * ox + oz * oz - radius * radius)));
+    const x = from.x + dir.x * t;
+    const z = from.y + dir.y * t;
+    return { a: Math.atan2(x - RING_CENTRE.x, -(z - RING_CENTRE.z)), t };
+  };
+  const data = new Uint8Array(bins * 4);
+  const byte = (v: number) => Math.round(THREE.MathUtils.clamp(v, 0, 1) * 255);
+  for (let b = 0; b < bins; b++) {
+    const at = THREE.MathUtils.degToRad(((b + 0.5) / bins) * 2 * span - span);
+    const dir = look.clone().multiplyScalar(Math.cos(at)).addScaledVector(right, Math.sin(at));
+    const eye = new THREE.Vector2(EYE.x, EYE.z);
+    const water = eye.clone().addScaledVector(dir, 130);
+    const level = groundHeight(water.x, water.y);
+    let ridge = 0;
+    for (const [radius, height] of [[NEAR_RIDGE, nearRidgeHeight], [FAR_RIDGE, farRidgeHeight]] as const) {
+      const { a, t } = ridgeAt(radius, eye, dir);
+      ridge = Math.max(ridge, THREE.MathUtils.radToDeg(Math.atan2(height(a) - level, t - 130)));
+    }
+    data.set([byte((top[b] + 8) / 24), byte((far[b] - 100) / 400), byte(ridge / 8), byte(turn[b])], b * 4);
+  }
+
+  const texture = new THREE.DataTexture(data, bins, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}

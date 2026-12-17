@@ -25,13 +25,14 @@
     --color-moss: #3F6D0D;
     --color-moss-light: #4A7A15;
 
-    /* What's read, everywhere: Switzer (index.html), with the system's grotesques behind it while it loads. */
-    --font-sans: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    /* What's read, everywhere: Clash Grotesk (index.html), set at Switzer's x-height (below), with Switzer and the
+       system's grotesques behind it while it loads. */
+    --font-sans: "Clash Grotesk", "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-serif: "Newsreader", serif;
     /* Switzer by name, from Fontshare: as near as there is to Suisse Int'l (index.html). */
     --font-switzer: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    /* The headings and the home page's name: Clash Grotesk, from Fontshare (index.html), over Switzer's body. */
-    --font-heading: "Clash Grotesk", "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    /* The headings and the home page's name: Switzer, over Clash Grotesk's text. */
+    --font-heading: "Switzer", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
     --radius-squircle: 24px;
 
@@ -82,6 +83,19 @@
     /* The day's step from the glass, at night: +0.049 in OKLCH lightness and +0.034 in chroma, at the same amber (87°),
        #4B3F22 on the slate. Translucent amber alone would go olive on the slate's teal. */
     --plan-light: rgba(113, 74, 9, 0.45);
+}
+
+/*
+ * Pictures are never selected: words dragged across, or a press held on a phone, select the words around a picture
+ * and never wash the picture itself in the selection's blue. In the base layer, so anything that asks otherwise wins.
+ */
+@layer base {
+    img,
+    video,
+    svg {
+        -webkit-user-select: none;
+        user-select: none;
+    }
 }
 
 @layer utilities {
@@ -176,6 +190,26 @@
         max-width: 100%;
         overflow-x: auto;
     }
+}
+
+/*
+ * The two faces, matched. What's read is Clash Grotesk, whose lowercase stands 0.494 of its size to Switzer's 0.531,
+ * so set as it is, it reads smaller and cramped beside Switzer's headings. Every face is set at Switzer's x-height
+ * instead (font-size-adjust), which leaves Switzer as it is and sets Clash Grotesk about 7% larger, and the text is
+ * opened 0.01em; anything with tracking of its own keeps it. The museum's serif keeps its own size.
+ */
+html {
+    font-size-adjust: ex-height 0.531;
+    letter-spacing: 0.01em;
+}
+
+.font-serif {
+    font-size-adjust: none;
+}
+
+/* Clash Grotesk has no italic, and a browser's slanted stand-in is poor: what's italic is Switzer's own. */
+:is(em, i, .italic):not(.font-serif) {
+    font-family: var(--font-switzer);
 }
 
 /* What's in an Expandable (Prose), rising in as it opens: transform and opacity only. */

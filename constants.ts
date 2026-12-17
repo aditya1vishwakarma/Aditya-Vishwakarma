@@ -46,7 +46,12 @@ export const PROJECTS: Project[] = [
     role: 'PM/ Developer',
     tools: ['Xcode 27', 'Figma', 'Claude Code'],
     path: '/works/placemarks',
-    isSelected: true
+    isSelected: true,
+    field: '#A1B98B',
+    art: [0.2238, 0.1378, 0.8387, 0.86],
+    // Its tagging recording, plays in the phone at the right, which shows where it ends. For review: to R2.
+    live: { src: '/work-cards/placemarks-loop-1.mp4', screen: [0.65, 0.1511, 0.1808, 0.6993] },
+    facts: ['App', 'iOS', 'Full Stack'],
   },
   {
     id: '1',
@@ -54,18 +59,24 @@ export const PROJECTS: Project[] = [
     category: 'Product Prototype',
     description: 'Idea to Prototype to PRD for a feature that helps DJ X keep the vibe going for long listening sessions.',
     fullDescription: 'The DJX Project focuses on analyzing 8.7 million songs to validate a simple feature for Spotify\'s AI DJ. How I used the full PM cycle to take a personal frustration, stress-test it with data, and prototype a solution.',
-    imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/djx.jpg',
+    // Three phones from its prototype, as Scrapbooks' picture has; was projecthumbnails/djx.jpg. For review: to R2.
+    imageUrl: '/work-cards/keep-this-vibe-banner-1.avif',
     date: 'March 2026',
     role: 'Product Manager',
     tools: ['Claude Code', 'Figma'],
     path: '/works/keepthisvibe',
-    isSelected: true
+    isSelected: true,
+    field: '#235BB2',
+    art: [0.1738, 0.1611, 0.8263, 0.8389],
+    // Its prototype's own demo (devtools/card-loop.mjs keep-this-vibe 10.2 21.5), in the middle phone. For review: to R2.
+    live: { src: '/work-cards/keep-this-vibe-loop-1.mp4', screen: [0.4144, 0.1689, 0.1719, 0.6622] },
+    facts: ['Prototype', 'Spotify', 'Product Manager'],
   },
   {
     id: '3',
     title: 'Un-Selected Works',
     category: 'Archive',
-    description: 'These are ideas that I\'ve had, but upon further exploration, found that I couldn\'t vouch for them for one reason or another.',
+    description: 'Ideas/Projects I\'ve had that upon further exploration, found that I wouldn\'t or can\'t ship.',
     fullDescription: 'These are ideas that I had for a product or feature, but upon further exploration, I found that I couldn\'t vouch for them for one reason or another.',
     imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/unselected.avif',
     date: 'N/a',
@@ -76,14 +87,19 @@ export const PROJECTS: Project[] = [
   {
     id: '5',
     title: 'Scrapbooks in Photos',
-    category: 'Product Protype',
+    category: 'Product Prototype',
     description: 'A more personal way to view and remember memories in a Shared Albums in iOS\'s native Photos app.',
     fullDescription: 'A more personal way to view content in a Shared Album in Photos. Photos are curated into a scrapbook that the user can view and edit.',
     imageUrl: 'https://images.adityavishwakarma.com/projecthumbnails/photosscrapbook.avif',
     date: 'August 2026',
     role: 'Product Manager',
     path: '/works/photo-captions',
-    isSelected: true
+    isSelected: true,
+    field: '#FDE789',
+    art: [0.1737, 0.1556, 0.8263, 0.8444],
+    // Its prototype's own demo (devtools/card-loop.mjs photo-captions 3.6 12.6), in the middle phone. For review: to R2.
+    live: { src: '/work-cards/scrapbooks-loop-1.mp4', screen: [0.4138, 0.1678, 0.1725, 0.6644] },
+    facts: ['Prototype', 'iOS Photos', 'Product Manager'],
   },
   // Sits after the first three so it stays out of the home carousel.
   {
@@ -96,7 +112,10 @@ export const PROJECTS: Project[] = [
     date: 'October 2026',
     role: 'Myself',
     path: '/works/locally-hosted-apps',
-    isSelected: true
+    isSelected: true,
+    field: '#85AEE8',
+    art: [0.2737, 0.3422, 0.7238, 0.6578],
+    facts: ['Self-Hosting', 'NAS', 'Builder'],
   },
   {
     id: '4',
@@ -107,7 +126,18 @@ export const PROJECTS: Project[] = [
     imageUrl: '',
     date: 'May 2026',
     role: 'Product Manager',
-    path: '/works/SpatialMusic'
+    path: '/works/SpatialMusic',
+    facts: ['Prototype', 'Apple Music', 'Product Manager'],
+    // Its two recordings: the lock screen, the astronaut floating over the clock (3.3s to 6.8s, and back), and the
+    // player, the cover rising out of its frame (1.0s to 3.2s, held, and back). Review copies, served from public/
+    // until they're on R2.
+    preview: {
+      field: '#CDB892',
+      phones: [
+        { still: '/work-cards/spatial-lock-1.avif', loop: '/work-cards/spatial-lock-loop-1.mp4', alt: 'Spatial Album Art on the lock screen: an astronaut floating over the clock' },
+        { still: '/work-cards/spatial-player-1.avif', loop: '/work-cards/spatial-player-loop-1.mp4', alt: 'Spatial Album Art in the player: the album cover rising out of its frame' },
+      ],
+    },
   },
   {
     id: '5',
@@ -118,7 +148,13 @@ export const PROJECTS: Project[] = [
     imageUrl: '',
     date: 'March/April 2025',
     role: 'Product Designer',
-    path: '/works/AMDesktopRed'
+    path: '/works/AMDesktopRed',
+    facts: ['Redesign', 'macOS', 'Product Designer'],
+    // Its home page, the window alone (a review copy, served from public/ until it's on R2), on Apple Music's reds.
+    preview: {
+      field: 'linear-gradient(180deg, #FF4E6B 0%, #FA2D48 100%)',
+      window: { src: '/work-cards/apple-music-desktop-1.avif', alt: 'Apple Music Desktop Redesign: its home page' },
+    },
   }
 ];
 

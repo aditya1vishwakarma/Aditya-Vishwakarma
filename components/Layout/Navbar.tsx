@@ -3,12 +3,15 @@ import { motion as motionComponent, AnimatePresence } from 'framer-motion';
 import { CARD_SHADOW, GLASS_BACKDROP, GLASS_EDGE, PILL_TINT, pillGlassStyle } from '../UI/glass';
 import Squircle from '../UI/Squircle';
 import { useSafeArea, type Insets } from '../Home/safeArea';
+import { linkTarget, useUnfold, type ContactLink } from '../Home/contact';
 
 const motion = motionComponent as any;
 
 export interface NavItem {
   id: string;
   label: string;
+  /** Not a section: its name unfolds into these links, in its place, rather than opening anything (Contact). */
+  links?: ContactLink[];
 }
 
 interface NavbarProps {
@@ -91,6 +94,45 @@ export const NavCurrent: React.FC = () => (
   />
 );
 
+/**
+ * Contact, in a phone's menu: its row, which unfolds into its links in its name's place (`useUnfold`), each a fifth of
+ * the row, as wide as a finger wants. Tapped, the name lifts away as the icons rise in one after another; a tap anywhere
+ * else folds it, the same the other way: the icons sink from the last, and the name comes back down (home.css).
+ */
+const MenuContact: React.FC<{ item: NavItem & { links: ContactLink[] } }> = ({ item }) => {
+  const { open, root, word, row, name } = useUnfold();
+  return (
+    <Squircle as="li" radius={MENU_CORNER - MENU_PAD} smoothing={1}>
+      <div ref={root as React.RefObject<HTMLDivElement>} {...row} data-open={open} className="menu-contact relative">
+        <button ref={word} type="button" {...name} aria-controls="menu-contact" className={MENU_LINK}>
+          <span className="menu-contact-word relative">{item.label}</span>
+        </button>
+        <ul id="menu-contact" aria-label={item.label} inert={!open} className="menu-contact-links absolute inset-0 grid grid-cols-5">
+          {item.links.map(({ label, href, Icon }, i) => (
+            <li key={label} className="flex">
+              <a
+                href={href}
+                {...linkTarget(href)}
+                aria-label={label}
+                className="flex w-full items-center justify-center text-charcoal/85 transition-colors duration-300 hover:bg-wash/30 hover:text-charcoal focus-visible:bg-wash/30 focus-visible:text-charcoal focus-visible:outline-none active:bg-wash/40 dark:text-paper"
+              >
+                <Icon
+                  aria-hidden="true"
+                  size={23}
+                  strokeWidth={1.75}
+                  className="menu-contact-glyph"
+                  // Its turn unfolding, from the first; and folding, from the last.
+                  style={{ '--i': i, '--j': item.links.length - 1 - i } as React.CSSProperties}
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Squircle>
+  );
+};
+
 /** A folded menu closes on a press anywhere outside it, or Escape. */
 const useDismiss = (open: boolean, setOpen: (open: boolean) => void, root: React.RefObject<HTMLElement | null>) => {
   useEffect(() => {
@@ -118,7 +160,7 @@ const SmallName: React.FC<{ onClick: () => void }> = ({ onClick }) => (
     transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
     className="overflow-hidden whitespace-nowrap text-left"
   >
-    <span className="block pl-2.5 pr-3 font-heading text-[16px] font-medium leading-none tracking-[-0.01em] text-charcoal dark:text-paper">
+    <span className="block pl-2.5 pr-3 font-heading text-[16px] font-normal leading-none tracking-[-0.01em] text-charcoal dark:text-paper">
       Aditya <span className="text-moss tracking-[-0.02em]">Vishwakarma</span>
     </span>
   </motion.button>
@@ -211,14 +253,18 @@ const Navbar: React.FC<NavbarProps> = ({ items, active, onSelect, showName, onHo
                 style={{ background: PILL_TINT, backdropFilter: GLASS_BACKDROP, WebkitBackdropFilter: GLASS_BACKDROP, boxShadow: GLASS_EDGE, padding: MENU_PAD }}
               >
                 {/* Each row fills the glass's width, so a tap anywhere on it lands; its corners are the glass's less the padding, smoothed as the glass's are. */}
-                {items.map((item) => (
-                  <Squircle as="li" key={item.id} radius={MENU_CORNER - MENU_PAD} smoothing={1}>
-                    <button type="button" onClick={() => select(item.id)} aria-current={active === item.id ? 'true' : undefined} className={MENU_LINK}>
-                      {active === item.id && <NavCurrent />}
-                      <span className="relative">{item.label}</span>
-                    </button>
-                  </Squircle>
-                ))}
+                {items.map((item) =>
+                  item.links ? (
+                    <MenuContact key={item.id} item={item as NavItem & { links: ContactLink[] }} />
+                  ) : (
+                    <Squircle as="li" key={item.id} radius={MENU_CORNER - MENU_PAD} smoothing={1}>
+                      <button type="button" onClick={() => select(item.id)} aria-current={active === item.id ? 'true' : undefined} className={MENU_LINK}>
+                        {active === item.id && <NavCurrent />}
+                        <span className="relative">{item.label}</span>
+                      </button>
+                    </Squircle>
+                  ),
+                )}
               </Squircle>
             </motion.div>
           )}

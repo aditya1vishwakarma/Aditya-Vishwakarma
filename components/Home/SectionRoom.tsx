@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion as motionComponent, useIsPresent, useMotionValue, useReducedMotion } from 'framer-motion';
-import { Settings } from 'lucide-react';
 import type { NavItem } from '../Layout/Navbar';
-import { FROST_NOISE, GLASS_BACKDROP, GLASS_EDGE, GLASS_TINT, pillGlassStyle } from '../UI/glass';
+import { FROST_NOISE, GLASS_BACKDROP, GLASS_EDGE, GLASS_TINT } from '../UI/glass';
 import { squirclePath } from '../UI/Squircle';
-import { PANE_TITLE, PaneFrame } from './SectionPane';
+import { PANE_TITLE, PaneFrame, PartsRail, RAIL } from './SectionPane';
 import type { Insets } from './safeArea';
 import type { Season } from '../Maple/mapleConfig';
-import { toggleTheme, useTheme } from './theme';
+import { COG_PAD, CogPanel, SceneChoices } from './CogPanel';
+import { linkTarget, useUnfold, type ContactLink } from './contact';
 
 const motion = motionComponent as any;
 
@@ -15,8 +15,8 @@ const motion = motionComponent as any;
  * A section's room, on a desktop or a tablet (`roomy`): the section opens across the whole screen rather than on a
  * pane beside the tree, laid out as a piece is (`WritingLayout`), in two.
  *
- * - **The column, at the left** (`roomColumn`, 360px on a laptop): Home, then the sections' names, large, the open one
- *   in ink, stepped in, catching the light as it's chosen, a dot at the column's edge beside it; below them, the scene
+ * - **The column, at the left** (`roomColumn`, 360px on a laptop): Home, then the sections' names, large and white on
+ *   the sky, the open one whole and stepped in, a dot at the column's edge beside it; below them, the scene
  *   itself, the tree standing small on its knoll and swaying, seen through a thin tint (`--room-col-tint-*`,
  *   home.css); at the foot the controls, and the maker's mark beside them.
  * - **The glass, at the right**: the pane's frost, as wide as the column leaves, and what's on it scrolling at a width
@@ -66,7 +66,7 @@ export const treePlace = (width: number, height: number, safe: Insets, names: nu
 };
 
 /** The maker's mark, beside the controls at the column's foot: who made the site, and where, this year. */
-const MARK = { by: 'Designed by Aditya.', where: `California ${new Date().getFullYear()}` };
+const MARK = { by: 'Designed by Aditya', where: `California ${new Date().getFullYear()}` };
 
 /** The dot at the column's right edge, level with the open name: its size, and how far in from the edge it sits. */
 const DOT = { size: 6, inset: 14 };
@@ -76,6 +76,15 @@ const DOT = { size: 6, inset: 14 };
  * rather than a wall beside it. Its right corners are off past the screen's edge.
  */
 const SHEET_CORNER = 44;
+
+/**
+ * A list's rail of its parts on the glass (Work's: `PartsRail`), so it's plain from the first that there's more below
+ * the cards: how far in from the glass's right edge it stands, and the room it needs there, the rail and the room kept
+ * clear of a row lifted out past the list's edge (62px). Where the page's own margin is less (`--room-gutter`), the
+ * glass keeps the difference at its right, and the page is centred in what's left.
+ */
+const RAIL_EDGE = 14;
+const RAIL_ROOM = RAIL_EDGE + RAIL.width + RAIL.clear + RAIL.lift;
 
 /**
  * The glass's outline, cut as a squircle at its left corners only: the path is laid out wider than the glass by its
@@ -198,184 +207,19 @@ const FIRST_WAIT = 0.3;
 /* ─── The controls ─── */
 
 /** The controls' glass: a round button closed, and open, a panel grown out of it, the button still at its corner. */
-const PANEL = { button: 36, width: 224, height: 124, pad: 6, row: 34, corner: 18 };
-/** The glass growing and folding: a spring with a little life in it, as a menu grown from its button has. */
-const PANEL_SPRING = { type: 'spring', stiffness: 430, damping: 34, mass: 0.9 } as const;
+const PANEL = { button: 36, width: 224, height: 124 };
 
 /**
- * A choice of two, as Control Centre draws one: both on one strip, the chosen one on a white pill that slides between
- * them. Arrow keys move the choice, as a radio group's do.
+ * The page's controls in a room, at the column's foot: a cog on the nav's glass (`CogPanel`), grown up and out from
+ * its lower-left corner. The choices: the season, and the look. No gust: the air's still here.
  */
-const Segmented = <T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  id,
-  first,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  id: string;
-  first?: React.Ref<HTMLButtonElement>;
-}) => {
-  const choose = (next: T) => next !== value && onChange(next);
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="relative grid grid-cols-2 rounded-full bg-charcoal/[0.07] p-[3px] dark:bg-paper/10"
-      style={{ height: PANEL.row }}
-      onKeyDown={(e) => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault();
-        const at = options.findIndex((o) => o.value === value);
-        const next = options[(at + (e.key === 'ArrowRight' ? 1 : options.length - 1)) % options.length];
-        choose(next.value);
-        (e.currentTarget.querySelector(`[data-value="${next.value}"]`) as HTMLElement | null)?.focus();
-      }}
-    >
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={o.value}
-            ref={on ? first : undefined}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            data-value={o.value}
-            onClick={() => choose(o.value)}
-            className={`relative z-0 rounded-full font-sans text-[12.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-moss ${
-              on ? 'text-ink' : 'text-charcoal/70 hover:text-charcoal dark:text-paper/75 dark:hover:text-paper'
-            }`}
-          >
-            {on && (
-              <motion.span
-                layoutId={`${id}-on`}
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 rounded-full bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.08),0_3px_10px_-3px_rgba(0,0,0,0.16)]"
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-              />
-            )}
-            {o.label}
-          </button>
-        );
-      })}
+const RoomControls: React.FC<{ season: Season; onSeason: (season: Season) => void }> = ({ season, onSeason }) => (
+  <CogPanel corner="bottom" button={PANEL.button} width={PANEL.width} height={PANEL.height} className="room-controls relative shrink-0">
+    <div className="flex flex-col" style={{ padding: COG_PAD, gap: COG_PAD }}>
+      <SceneChoices id="room" season={season} onSeason={onSeason} />
     </div>
-  );
-};
-
-/**
- * The page's controls in a room, at the column's foot: a cog on the nav's glass. Pressed, the glass itself grows out
- * of the button into a panel — up and out, the cog keeping its corner, turned a quarter — and the choices fade up on
- * it once it's grown: the season, and the look, each a choice of two that shows where things stand. No gust: the air's
- * still here. It folds back into the button the same way. One piece of glass throughout, which grows and folds, never
- * fades; nothing on it is laid out while it moves (its rows are laid out at the panel's width, and only shown once
- * it's there).
- */
-const RoomControls: React.FC<{ season: Season; onSeason: (season: Season) => void }> = ({ season, onSeason }) => {
-  const [open, setOpen] = useState(false);
-  const theme = useTheme();
-  const reduced = !!useReducedMotion();
-  const root = useRef<HTMLDivElement>(null);
-  const cog = useRef<HTMLButtonElement>(null);
-  const firstChoice = useRef<HTMLButtonElement>(null);
-
-  // A press anywhere else, or Escape, folds it: Escape before anything else hears it, so it doesn't also go home.
-  useEffect(() => {
-    if (!open) return;
-    const elsewhere = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      setOpen(false);
-      cog.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener('pointerdown', elsewhere);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('pointerdown', elsewhere);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [open]);
-
-  return (
-    <div ref={root} className="room-controls relative shrink-0" style={{ width: PANEL.button, height: PANEL.button }}>
-      <motion.div
-        role="group"
-        aria-label="Controls"
-        className="absolute bottom-0 left-0 overflow-hidden font-sans text-charcoal dark:text-paper"
-        style={pillGlassStyle}
-        initial={false}
-        animate={
-          open
-            ? { width: PANEL.width, height: PANEL.height, borderRadius: PANEL.corner }
-            : { width: PANEL.button, height: PANEL.button, borderRadius: PANEL.button / 2 }
-        }
-        transition={reduced ? { duration: 0 } : PANEL_SPRING}
-      >
-        {/* The choices, laid out at the panel's own width and pinned to its top, so the glass growing never lays them
-            out again: they're only shown once it's grown, and go before it folds. */}
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              className="absolute left-0 top-0 flex flex-col"
-              style={{ width: PANEL.width, padding: PANEL.pad, gap: PANEL.pad }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: 0.2, delay: reduced ? 0 : 0.12 } }}
-              exit={{ opacity: 0, transition: { duration: 0.08 } }}
-              onAnimationComplete={(def: { opacity?: number }) => def?.opacity === 1 && firstChoice.current?.focus({ preventScroll: true })}
-            >
-              <Segmented
-                id="room-season"
-                label="Season"
-                value={season}
-                onChange={onSeason}
-                first={firstChoice}
-                options={[
-                  { value: 'summer', label: 'Summer' },
-                  { value: 'autumn', label: 'Autumn' },
-                ]}
-              />
-              <Segmented
-                id="room-look"
-                label="Look"
-                value={theme === 'dark' ? 'night' : 'day'}
-                onChange={(look) => (look === 'night') !== (theme === 'dark') && toggleTheme()}
-                options={[
-                  { value: 'day', label: 'Day' },
-                  { value: 'night', label: 'Night' },
-                ]}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {/* The button, at the panel's lower-left corner throughout. */}
-        <button
-          ref={cog}
-          type="button"
-          aria-label={open ? 'Close controls' : 'Controls'}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="group absolute bottom-0 left-0 flex items-center justify-center rounded-full text-charcoal/70 transition-colors duration-300 hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss aria-expanded:text-charcoal dark:text-paper/80 dark:hover:text-paper"
-          style={{ width: PANEL.button, height: PANEL.button }}
-        >
-          <Settings
-            size={17}
-            strokeWidth={1.6}
-            className="transition-transform duration-500 ease-[cubic-bezier(0.2,0.9,0.25,1)] group-hover:rotate-45 group-aria-expanded:rotate-90"
-          />
-        </button>
-      </motion.div>
-    </div>
-  );
-};
+  </CogPanel>
+);
 
 /* ─── The glass's edges ─── */
 
@@ -421,6 +265,8 @@ export interface RoomCard {
   key: string;
   title?: string;
   caption?: React.ReactNode;
+  /** A list's parts, each marked on its page with `data-pane-part`: a rail at the glass's right shows them (`PartsRail`). */
+  parts?: { id: string; label: string }[];
   node: React.ReactNode;
 }
 
@@ -504,19 +350,60 @@ const RoomSheet: React.FC<{
         <div
           ref={scroller}
           data-pane-scroll=""
+          // A list with a rail has no scrollbar: the rail says where the reader is, and is a way about.
+          data-rail={card.parts ? '' : undefined}
           className="pane-scroll edge-scroll absolute inset-0 overflow-y-auto overflow-x-hidden"
           style={{
             overscrollBehavior: 'contain',
             paddingTop: top + safe.top,
-            paddingRight: safe.right,
+            paddingRight: card.parts ? `calc(${safe.right}px + max(0px, ${RAIL_ROOM}px - var(--room-gutter)))` : safe.right,
             paddingBottom: 96 + safe.bottom,
             ['--pane-h' as string]: `${height}px`,
           }}
         >
           <RoomPage card={card} wait={wait} rise={rise} landed={landed} />
         </div>
+        {/* The rail, at the glass's right, from level with the page's first line to as far from the foot. */}
+        {card.parts && (
+          <PartsRail scroller={scroller} parts={card.parts} under="edge" place={{ right: RAIL_EDGE + safe.right, top: top + safe.top, bottom: top + safe.bottom }} />
+        )}
       </div>
     </motion.div>
+  );
+};
+
+/**
+ * Contact, in the column: its name, which unfolds into its links in its place (`useUnfold`), white as the names are,
+ * with their shade, the first icon's drawing starting where the name's letters do. The name lifts and fades as the
+ * icons rise in one after another from the first; folding is the same the other way, the icons sinking from the last
+ * and the name coming back down into its place (home.css).
+ * The one pointed at comes up whole and grows a little. Its name is read out, but not shown: small white type on the
+ * sky wouldn't read.
+ */
+const RoomContact: React.FC<{ item: NavItem & { links: ContactLink[] }; variants: object; live: boolean }> = ({ item, variants, live }) => {
+  const { open, root, word, row, name } = useUnfold({ live });
+  return (
+    <li ref={root as React.RefObject<HTMLLIElement>} className="room-contact" data-open={open} {...row}>
+      <motion.button ref={word} type="button" variants={variants} {...name} aria-controls="room-contact" className="room-name">
+        <span className="room-name-word">{item.label}</span>
+      </motion.button>
+      <ul id="room-contact" aria-label={item.label} inert={!open} className="room-contact-links">
+        {item.links.map(({ label, href, Icon }, i) => (
+          <li key={label} className="flex self-stretch">
+            <a
+              href={href}
+              {...linkTarget(href)}
+              aria-label={label}
+              className="room-contact-link"
+              // Its turn unfolding, from the first; and folding, from the last.
+              style={{ '--i': i, '--j': item.links.length - 1 - i } as React.CSSProperties}
+            >
+              <Icon aria-hidden="true" strokeWidth={2} className="room-contact-glyph" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 };
 
@@ -586,13 +473,6 @@ const SectionRoom: React.FC<Props> = ({
   useEffect(() => {
     first.current = false;
   }, []);
-  // The open name catches the light as it's chosen: after it's slid in, the first time; at once after that.
-  const [shineLate, setShineLate] = useState(true);
-  useEffect(() => {
-    const t = window.setTimeout(() => setShineLate(false), 1200);
-    return () => window.clearTimeout(t);
-  }, []);
-
   // The name that flew in from the stack: in place from the first (not slid in), unseen until it lands. Which name
   // that is is settled once, as the room opens: a name's way in mustn't change under it once it's in, or it would be
   // put back where its way in starts.
@@ -649,11 +529,14 @@ const SectionRoom: React.FC<Props> = ({
     else onSelect(id);
   };
 
+  // Home and the names: where the last of them ends, down the column, for its tint to hold to (home.css).
+  const nameSize = roomNameSize(column, height);
+  const rows = items.length + 1;
   const vars = {
     '--room-col': `${column}px`,
     '--room-top': `${top + safe.top}px`,
-    '--room-name': `${roomNameSize(column, height)}px`,
-    '--room-shine-delay': shineLate ? '0.7s' : '0.05s',
+    '--room-name': `${nameSize}px`,
+    '--room-names-foot': `${Math.round(top + safe.top + nameSize * (rows * NAME.line + (rows - 1) * NAME.gap))}px`,
     '--room-sheet-corner': `${SHEET_CORNER}px`,
   } as React.CSSProperties;
 
@@ -683,24 +566,28 @@ const SectionRoom: React.FC<Props> = ({
                 <span className="room-name-word">Home</span>
               </motion.button>
             </li>
-            {items.map((item, i) => (
-              <li key={item.id}>
-                <motion.button
-                  type="button"
-                  variants={item.id === flewInto ? NAME_LANDING : nameIn(i + 1)}
-                  onClick={() => choose(item.id)}
-                  onPointerEnter={() => onIntent?.(item.id)}
-                  onFocus={() => onIntent?.(item.id)}
-                  aria-current={item.id === active ? 'page' : undefined}
-                  className="room-name"
-                >
-                  <span className="room-name-word" style={flying && item.id === active ? { visibility: 'hidden' } : undefined}>
-                    {item.label}
-                    {item.id === active && <span aria-hidden="true" className="room-dot-probe" />}
-                  </span>
-                </motion.button>
-              </li>
-            ))}
+            {items.map((item, i) =>
+              item.links ? (
+                <RoomContact key={item.id} item={item as NavItem & { links: ContactLink[] }} variants={nameIn(i + 1)} live={!covered && !receding} />
+              ) : (
+                <li key={item.id}>
+                  <motion.button
+                    type="button"
+                    variants={item.id === flewInto ? NAME_LANDING : nameIn(i + 1)}
+                    onClick={() => choose(item.id)}
+                    onPointerEnter={() => onIntent?.(item.id)}
+                    onFocus={() => onIntent?.(item.id)}
+                    aria-current={item.id === active ? 'page' : undefined}
+                    className="room-name"
+                  >
+                    <span className="room-name-word" style={flying && item.id === active ? { visibility: 'hidden' } : undefined}>
+                      {item.label}
+                      {item.id === active && <span aria-hidden="true" className="room-dot-probe" />}
+                    </span>
+                  </motion.button>
+                </li>
+              ),
+            )}
           </ul>
           {/* The dot, at the column's right edge, level with the open name: it glides to the next as it's chosen. Held
               back while the name's still flying in. */}
@@ -717,7 +604,6 @@ const SectionRoom: React.FC<Props> = ({
         {/* The controls, and beside them the maker's mark, level with the button. */}
         <motion.div variants={FADE} className="relative flex items-center gap-3 px-[var(--room-x)]" style={{ height: FOOT.row }}>
           <RoomControls season={season} onSeason={onSeason} />
-          {/* Small type on the grass: charcoal at 90%, for 4.5:1 and up over the knoll's lightest green. */}
           <p className="room-mark">
             {MARK.by}
             <br />

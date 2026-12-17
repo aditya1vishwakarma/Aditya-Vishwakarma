@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 
 /**
  * The pointer over a picture, as an iPad draws it: wherever a mouse or a trackpad rests on a photo or a video — About's
- * mosaic, the filmstrip, a photo open on its own, a piece's pictures and galleries, Work's tiles — the arrow gives way
- * to a soft translucent circle. It grows in from a dot as the pointer comes onto the picture, follows it with a touch
- * of give, dips as it's pressed, and shrinks away as the pointer leaves, the arrow back at once. The arrow itself is
- * hidden over pictures by home.css (`.hero :is(img, video, [data-media])`), statically, so nothing on the page is
- * restyled as the pointer comes and goes.
+ * mosaic, the filmstrip, a photo open on its own, a piece's pictures and galleries — or anywhere on a selected work's
+ * card (`data-media`), the arrow gives way to the prototypes' disc (`.ghost` in public/prototypes): dark and
+ * translucent, a white hairline round it, no shadow. It grows in from a dot as the pointer comes on, follows it with a
+ * touch of give, presses in as it's pressed, as the prototypes' tap does, and shrinks away as the pointer leaves, the
+ * arrow back at once. The arrow itself is hidden over them by home.css (`.hero :is(img, video, [data-media])`),
+ * statically, so nothing on the page is restyled as the pointer comes and goes.
  *
  * Only with a pointer that hovers and is fine (not a touch screen). Not over a frame (a prototype's), which the page
  * can't see into; not over a picture smaller than `LEAST`, nor one inside `[data-no-media-cursor]`.
@@ -20,8 +21,8 @@ const LEAST = 32;
 const FOLLOW = 32;
 /** Its size's spring, as it grows in, dips and shrinks away. */
 const GROW = { stiffness: 520, damping: 30 };
-/** Pressed, it dips to this. */
-const PRESSED = 0.82;
+/** Pressed, it presses in to this: the prototypes' tap. */
+const PRESSED = 0.78;
 
 const onMedia = (target: EventTarget | null) => {
   const media = (target as Element | null)?.closest?.(MEDIA);

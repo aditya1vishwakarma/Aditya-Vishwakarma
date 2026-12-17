@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inRiver } from './scenery';
+import { inLake } from './scenery';
 import { inView } from './shot';
 import { groundHeight, groundNormal } from './terrain';
 import { mulberry32 } from './tree';
@@ -95,8 +95,8 @@ export function buildTufts(clumps = 900): THREE.InstancedBufferGeometry {
     for (let k = 0; k < count; k++) {
       const x = cx + (rand() - 0.5) * 2 * spread;
       const z = cz + (rand() - 0.5) * 2 * spread;
-      // Not inside the trunk, in the river, nor anywhere out of the shot.
-      if (x * x + z * z < 0.55 * 0.55 || !inView(x, z) || inRiver(x, z)) continue;
+      // Not inside the trunk, in the lake, nor anywhere out of the shot.
+      if (x * x + z * z < 0.55 * 0.55 || !inView(x, z) || inLake(x, z)) continue;
       groundNormal(x, z, n);
       base.push(x, groundHeight(x, z) - 0.03, z);
       normals.push(n.x, n.y, n.z);

@@ -71,11 +71,11 @@ const Arrow: React.FC<JourneyMove> = ({ action, note }) => (
     <span className="min-w-0 @min-[740px]:absolute @min-[740px]:inset-x-0 @min-[740px]:bottom-[calc(100%_-_var(--mid)_+_12px)] @min-[740px]:text-center">
       <span className={`block ${LABEL}`}>{action}</span>
       {note && (
-        <span className="mt-1 block text-[13.5px] font-light leading-snug text-charcoal/75 @min-[740px]:hidden">{note}</span>
+        <span className="mt-1 block text-[13.5px] font-normal leading-snug text-charcoal/75 @min-[740px]:hidden">{note}</span>
       )}
     </span>
     {note && (
-      <span className="hidden text-[13.5px] font-light leading-snug text-charcoal/75 @min-[740px]:absolute @min-[740px]:inset-x-0 @min-[740px]:top-[calc(var(--mid)_+_12px)] @min-[740px]:block @min-[740px]:text-center">
+      <span className="hidden text-[13.5px] font-normal leading-snug text-charcoal/75 @min-[740px]:absolute @min-[740px]:inset-x-0 @min-[740px]:top-[calc(var(--mid)_+_12px)] @min-[740px]:block @min-[740px]:text-center">
         {note}
       </span>
     )}
@@ -87,7 +87,7 @@ const State: React.FC<JourneyStep> = ({ title, body, drawing }) => (
     <div className="w-[84px] shrink-0 @min-[740px]:w-full">{drawing}</div>
     <div className="min-w-0 @min-[740px]:-mx-4 @min-[740px]:mt-4 @min-[740px]:text-center">
       <p className="text-[16px] font-medium leading-tight tracking-[-0.01em] text-charcoal">{title}</p>
-      <p className="mt-1 text-[14px] font-light leading-snug text-charcoal/75">{body}</p>
+      <p className="mt-1 text-[14px] font-normal leading-snug text-charcoal/75">{body}</p>
     </div>
   </li>
 );

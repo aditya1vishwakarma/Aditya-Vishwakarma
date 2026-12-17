@@ -95,7 +95,7 @@ export function buildGround(): THREE.BufferGeometry {
 }
 
 /** The far ridges stand round the scene, centred on the middle of the shot. */
-const RING_CENTRE = { x: 8, z: 0 };
+export const RING_CENTRE = { x: 8, z: 0 };
 export const NEAR_RIDGE = 240;
 export const FAR_RIDGE = 420;
 
